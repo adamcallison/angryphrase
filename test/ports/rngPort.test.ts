@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRngPort, rngPort } from '../../src/ports/rngPort';
+import { createRngPort } from '../../src/ports/rngPort';
 
 describe('createRngPort', () => {
   it('produces nextInt(n) results in [0, n) over many samples', () => {
@@ -26,14 +26,5 @@ describe('createRngPort', () => {
     expect(() => rng.nextInt(0)).toThrow(RangeError);
     expect(() => rng.nextInt(-1)).toThrow(RangeError);
     expect(() => rng.nextInt(-100)).toThrow(RangeError);
-  });
-});
-
-describe('rngPort singleton', () => {
-  it('satisfies the same contract as createRngPort', () => {
-    const result = rngPort.nextInt(10);
-    expect(Number.isInteger(result)).toBe(true);
-    expect(result).toBeGreaterThanOrEqual(0);
-    expect(result).toBeLessThan(10);
   });
 });

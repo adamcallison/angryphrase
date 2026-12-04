@@ -2,7 +2,7 @@ import type { ToastId } from '../../domain/notifications/Toast';
 import type { BuilderIntent } from '../../builder/state/intents';
 import type { PlayerIntent } from '../../player/state/intents';
 
-export type AppIntent =
+type AppIntent =
   | { kind: 'navigate'; route: 'landing' | 'build' | 'play' }
   | { kind: 'cancel-modal' }
   | { kind: 'dismiss-toast'; id: ToastId }

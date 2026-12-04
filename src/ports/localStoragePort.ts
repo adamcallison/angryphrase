@@ -62,5 +62,3 @@ export function createLocalStoragePort(): StoragePort {
     },
   };
 }
-
-export const localStoragePort: StoragePort = createLocalStoragePort();

@@ -12,15 +12,15 @@ import App from './ui/app/App.svelte';
 import { createAppStore } from './ui/bindings/appStore.svelte';
 import { createInitialAppState } from './ui/bindings/boot';
 import { installTeardown } from './ui/bindings/teardown';
-import { localStoragePort } from './ports/localStoragePort';
-import { downloadPort } from './ports/downloadPort';
-import { filePickPort } from './ports/filePickPort';
-import { urlLoadPort } from './ports/urlLoadPort';
-import { rngPort } from './ports/rngPort';
+import { createLocalStoragePort } from './ports/localStoragePort';
+import { createDownloadPort } from './ports/downloadPort';
+import { createFilePickPort } from './ports/filePickPort';
+import { createUrlLoadPort } from './ports/urlLoadPort';
+import { createRngPort } from './ports/rngPort';
 import { EpochMs } from './domain/time/EpochMs';
 
-const ports = { storage: localStoragePort, download: downloadPort, filePick: filePickPort, urlLoad: urlLoadPort };
-const deps = { rng: rngPort, now: () => EpochMs.of(Date.now()) };
+const ports = { storage: createLocalStoragePort(), download: createDownloadPort(), filePick: createFilePickPort(), urlLoad: createUrlLoadPort() };
+const deps = { rng: createRngPort(), now: () => EpochMs.of(Date.now()) };
 
 const initial = createInitialAppState(ports, deps);
 const store = createAppStore(initial, deps, ports);

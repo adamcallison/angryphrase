@@ -1,6 +1,10 @@
 # angryphrase — Orphan-Detection Plan (knip, production mode)
 
-**Status:** plan only, nothing executed. Human decision on record 2026-12-04: full integration — wire the tool in and triage every current finding. Execution awaits the human's go. Author: lead. Companion rules live in `architecture.md` §4 once this lands; this file is working material for the round and may be retired after the resolution write-up exists.
+# angryphrase — Orphan-Detection Plan (knip, production mode)
+
+**Status:** executed and closed 2026-12-04 — resolution at `knip_orphan_resolution.md` (same directory); all 24 baseline findings migrated, zero sanctioned exceptions, `knip --production` wired into `npm run lint`. One mid-round human decision beyond this plan: the `deriveActiveClueBannerVM` `puzzle: null` arm was narrowed away (see the resolution's Decision section). The leftover findings list is empty. This file is retained as working material per §14; it may be retired. **Original plan text below.**
+
+**Status (original):** plan only, nothing executed. Human decision on record 2026-12-04: full integration — wire the tool in and triage every current finding. Execution awaits the human's go. Author: lead. Companion rules live in `architecture.md` §4 once this lands; this file is working material for the round and may be retired after the resolution write-up exists.
 
 ## 1. The failure mode and the precedent
 

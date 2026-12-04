@@ -8,7 +8,7 @@ import type { ToastReason } from '../../domain/notifications/ToastReason';
 
 // The import rejects the toast channel carries, stored as state so the import
 // screen's error box and the toast render through the same table (copy-home §9).
-export type ImportReject = Extract<
+type ImportReject = Extract<
   ToastReason,
   { code: 'import-parse-failures' | 'import-read-failure' | 'import-pick-failure' | 'import-url-load-failure' | 'import-file-incomplete' }
 >;

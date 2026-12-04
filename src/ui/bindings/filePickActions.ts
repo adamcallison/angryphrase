@@ -2,7 +2,7 @@ import type { AppStore } from './appStore.svelte';
 
 type TargetedFilePickIntent = { target: 'builder' | 'player' } & FilePickFailureIntent;
 
-export type FilePickFailureIntent =
+type FilePickFailureIntent =
   | { kind: 'report-import-read-failure' }
   | { kind: 'report-pick-failure' };
 

@@ -20,5 +20,3 @@ export function createDownloadPort(): DownloadPort {
     },
   };
 }
-
-export const downloadPort: DownloadPort = createDownloadPort();

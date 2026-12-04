@@ -19,7 +19,7 @@ export type PlayerToolbarActions = {
   openAnagramHelper(): void;
 };
 
-export type PlayerGridActions = {
+type PlayerGridActions = {
   selectCell(row: number, col: number): void;
   typeLetter(letter: string): void;
   backspace(): void;

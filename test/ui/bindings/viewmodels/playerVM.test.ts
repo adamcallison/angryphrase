@@ -1,11 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import {
-  deriveActiveClueBannerVM,
-  derivePlayerCluePanelVM,
-  derivePlayerToolbarVM,
-  deriveCheckResultVM,
-  derivePlayerShellVM,
-} from '../../../../src/ui/bindings/viewmodels/playerVM';
+import { derivePlayerShellVM } from '../../../../src/ui/bindings/viewmodels/playerVM';
+import type { PlayerShellVM } from '../../../../src/ui/bindings/viewmodels/playerVM';
 import { Grid } from '../../../../src/domain/grid/Grid';
 import { GridSize } from '../../../../src/domain/grid/GridSize';
 import { Row } from '../../../../src/domain/grid/Row';
@@ -24,7 +19,7 @@ import { Numbering } from '../../../../src/domain/word/Numbering';
 import type { Direction } from '../../../../src/domain/word/Direction';
 import type { Word } from '../../../../src/domain/word/Word';
 import type { Cursor } from '../../../../src/domain/grid/Cursor';
-import type { PlayerState, CheckResult, AnagramModalState, ImportReject } from '../../../../src/player/state/state';
+import type { PlayerState, CheckResult, AnagramModalState } from '../../../../src/player/state/state';
 import { whiteGrid } from '../../../helpers/whiteGrid';
 
 function makeKey(): PuzzleKey {
@@ -93,8 +88,17 @@ function makeWord(opts: {
   };
 }
 
-function makeImportState(lastImportReject: ImportReject | null = null): PlayerState {
+function makeImportState(
+  lastImportReject: Extract<PlayerState, { phase: 'import' }>['lastImportReject'] = null,
+): PlayerState {
   return { phase: 'import', lastImportReject };
+}
+
+// The solving branch of the shell, narrowed once so sub-VM assertions stay direct.
+function solvingShell(state: PlayerState): Extract<PlayerShellVM, { phase: 'solving' }> {
+  const vm = derivePlayerShellVM(state);
+  if (vm.phase !== 'solving') throw new Error('expected solving phase');
+  return vm;
 }
 
 function makeSolvingState(opts: {
@@ -137,10 +141,11 @@ function makeAnagramModal(openedForWord: WordKey, input: string = ''): AnagramMo
   return { openedForWord, input, scrambledArrangement: null };
 }
 
-describe('deriveActiveClueBannerVM', () => {
-  it('deriveActiveClueBannerVM: puzzle null + cursor null → all-null blanker', () => {
-    const vm = deriveActiveClueBannerVM({ puzzle: null, cursor: null });
-    expect(vm).toEqual({
+describe('derivePlayerShellVM: banner', () => {
+  it('banner: cursor null + real puzzle → nulls', () => {
+    const state = makeSolvingState({ puzzle: makeBlankPuzzle(3) });
+    const vm = solvingShell(state);
+    expect(vm.banner).toEqual({
       wordNumber: null,
       direction: null,
       displayClue: null,
@@ -149,19 +154,7 @@ describe('deriveActiveClueBannerVM', () => {
     });
   });
 
-  it('deriveActiveClueBannerVM: cursor null + real puzzle → nulls', () => {
-    const puzzle = makeBlankPuzzle(3);
-    const vm = deriveActiveClueBannerVM({ puzzle, cursor: null });
-    expect(vm).toEqual({
-      wordNumber: null,
-      direction: null,
-      displayClue: null,
-      lengthPatternLabel: null,
-      announcement: '',
-    });
-  });
-
-  it('deriveActiveClueBannerVM: cursor set on a head word → wordNumber, direction, clue, lengthPatternLabel populated', () => {
+  it('banner: cursor set on a head word → wordNumber, direction, clue, lengthPatternLabel populated', () => {
     let puzzle = makeBlankPuzzle(3);
     const word = makeWord({
       startRow: 0,
@@ -172,15 +165,15 @@ describe('deriveActiveClueBannerVM', () => {
       clue: 'Head clue',
     });
     puzzle = puzzleWithWords(puzzle, [word]);
-    const cursor = makeCursor(0, 1, 'across');
-    const vm = deriveActiveClueBannerVM({ puzzle, cursor });
-    expect(vm.wordNumber).toBe(1);
-    expect(vm.direction).toBe('across');
-    expect(vm.displayClue).toBe('Head clue');
-    expect(vm.lengthPatternLabel).toBe('(3)');
+    const state = makeSolvingState({ puzzle, cursor: makeCursor(0, 1, 'across') });
+    const vm = solvingShell(state);
+    expect(vm.banner.wordNumber).toBe(1);
+    expect(vm.banner.direction).toBe('across');
+    expect(vm.banner.displayClue).toBe('Head clue');
+    expect(vm.banner.lengthPatternLabel).toBe('(3)');
   });
 
-  it('deriveActiveClueBannerVM: cursor set on a non-head word → displayClue="See N Direction", lengthPatternLabel=null, wordNumber/direction still present', () => {
+  it('banner: cursor set on a non-head word → displayClue="See N Direction", lengthPatternLabel=null, wordNumber/direction still present', () => {
     let puzzle = makeBlankPuzzle(3);
     const head = makeWord({
       startRow: 0,
@@ -199,15 +192,15 @@ describe('deriveActiveClueBannerVM', () => {
       clue: '',
     });
     puzzle = puzzleWithWords(puzzle, [{ ...head, nextWord: tail.key }, tail]);
-    const cursor = makeCursor(0, 0, 'down');
-    const vm = deriveActiveClueBannerVM({ puzzle, cursor });
-    expect(vm.wordNumber).toBe(2);
-    expect(vm.direction).toBe('down');
-    expect(vm.displayClue).toBe('See 1 Across');
-    expect(vm.lengthPatternLabel).toBeNull();
+    const state = makeSolvingState({ puzzle, cursor: makeCursor(0, 0, 'down') });
+    const vm = solvingShell(state);
+    expect(vm.banner.wordNumber).toBe(2);
+    expect(vm.banner.direction).toBe('down');
+    expect(vm.banner.displayClue).toBe('See 1 Across');
+    expect(vm.banner.lengthPatternLabel).toBeNull();
   });
 
-  it('deriveActiveClueBannerVM: cursor on head word → announcement "1 across: Head clue (3)"', () => {
+  it('banner: cursor on head word → announcement "1 across: Head clue (3)"', () => {
     let puzzle = makeBlankPuzzle(3);
     const word = makeWord({
       startRow: 0,
@@ -218,12 +211,12 @@ describe('deriveActiveClueBannerVM', () => {
       clue: 'Head clue',
     });
     puzzle = puzzleWithWords(puzzle, [word]);
-    const cursor = makeCursor(0, 1, 'across');
-    const vm = deriveActiveClueBannerVM({ puzzle, cursor });
-    expect(vm.announcement).toBe('1 across: Head clue (3)');
+    const state = makeSolvingState({ puzzle, cursor: makeCursor(0, 1, 'across') });
+    const vm = solvingShell(state);
+    expect(vm.banner.announcement).toBe('1 across: Head clue (3)');
   });
 
-  it('deriveActiveClueBannerVM: cursor on non-head word → announcement "2 down: See 1 Across" with no length-pattern suffix', () => {
+  it('banner: cursor on non-head word → announcement "2 down: See 1 Across" with no length-pattern suffix', () => {
     let puzzle = makeBlankPuzzle(3);
     const head = makeWord({
       startRow: 0,
@@ -242,19 +235,14 @@ describe('deriveActiveClueBannerVM', () => {
       clue: '',
     });
     puzzle = puzzleWithWords(puzzle, [{ ...head, nextWord: tail.key }, tail]);
-    const cursor = makeCursor(0, 0, 'down');
-    const vm = deriveActiveClueBannerVM({ puzzle, cursor });
-    expect(vm.announcement).toBe('2 down: See 1 Across');
-  });
-
-  it('deriveActiveClueBannerVM: empty banner → announcement is empty string', () => {
-    const vm = deriveActiveClueBannerVM({ puzzle: null, cursor: null });
-    expect(vm.announcement).toBe('');
+    const state = makeSolvingState({ puzzle, cursor: makeCursor(0, 0, 'down') });
+    const vm = solvingShell(state);
+    expect(vm.banner.announcement).toBe('2 down: See 1 Across');
   });
 });
 
-describe('derivePlayerCluePanelVM', () => {
-  it('derivePlayerCluePanelVM: produces CluePanelVM with all builder-only affordances false', () => {
+describe('derivePlayerShellVM: cluePanel', () => {
+  it('cluePanel: solving shell → CluePanelVM with all builder-only affordances false', () => {
     const head = makeWord({
       startRow: 0,
       startCol: 0,
@@ -273,47 +261,49 @@ describe('derivePlayerCluePanelVM', () => {
     });
     const words = [{ ...head, nextWord: tail.key }, tail];
     const puzzle = puzzleWithWords(makeBlankPuzzle(3), words);
-    const vm = derivePlayerCluePanelVM({ puzzle, highlightedWordKey: null });
-    for (const entry of [...vm.across, ...vm.down]) {
+    const state = makeSolvingState({ puzzle });
+    const vm = solvingShell(state);
+    for (const entry of [...vm.cluePanel.across, ...vm.cluePanel.down]) {
       expect(entry.isStartableJoinSource).toBe(false);
       expect(entry.isLinkableFromJoinSource).toBe(false);
       expect(entry.isUnjoinable).toBe(false);
     }
   });
 
-  it('derivePlayerCluePanelVM: highlightedWordKey passed through; across/down sorted by WordNumber', () => {
+  it('cluePanel: cursor on the highlighted word → highlightedId reflects the selected word; across/down sorted by WordNumber', () => {
     const across2 = makeWord({ startRow: 2, startCol: 0, direction: 'across', number: 3, length: 2 });
     const across1 = makeWord({ startRow: 0, startCol: 0, direction: 'across', number: 1, length: 2 });
     const down2 = makeWord({ startRow: 0, startCol: 2, direction: 'down', number: 4, length: 2 });
     const down1 = makeWord({ startRow: 0, startCol: 0, direction: 'down', number: 1, length: 3 });
     const puzzle = puzzleWithWords(makeBlankPuzzle(3), [across2, down2, across1, down1]);
     const highlighted = across1.key;
-    const vm = derivePlayerCluePanelVM({ puzzle, highlightedWordKey: highlighted });
-    expect(vm.highlightedId).toBe(WordKey.toCanonical(highlighted));
-    expect(vm.across.map((e) => e.number)).toEqual([1, 3]);
-    expect(vm.down.map((e) => e.number)).toEqual([1, 4]);
+    const state = makeSolvingState({ puzzle, cursor: makeCursor(0, 0, 'across') });
+    const vm = solvingShell(state);
+    expect(vm.cluePanel.highlightedId).toBe(WordKey.toCanonical(highlighted));
+    expect(vm.cluePanel.across.map((e) => e.number)).toEqual([1, 3]);
+    expect(vm.cluePanel.down.map((e) => e.number)).toEqual([1, 4]);
   });
 });
 
-describe('derivePlayerToolbarVM', () => {
-  it('derivePlayerToolbarVM: solving phase with cursor on a word → canCheck/canReset/canImportNew=true, canOpenAnagram=true', () => {
+describe('derivePlayerShellVM: toolbar', () => {
+  it('toolbar: solving phase with cursor on a word → canCheck/canReset/canImportNew=true, canOpenAnagram=true', () => {
     const word = makeWord({ startRow: 0, startCol: 0, direction: 'across', number: 1, length: 3 });
     const puzzle = puzzleWithWords(makeBlankPuzzle(3), [word]);
     const state = makeSolvingState({ puzzle, cursor: makeCursor(0, 1, 'across') });
-    const vm = derivePlayerToolbarVM(state);
-    expect(vm.canCheck).toBe(true);
-    expect(vm.canReset).toBe(true);
-    expect(vm.canImportNew).toBe(true);
-    expect(vm.canOpenAnagram).toBe(true);
+    const vm = solvingShell(state);
+    expect(vm.toolbar.canCheck).toBe(true);
+    expect(vm.toolbar.canReset).toBe(true);
+    expect(vm.toolbar.canImportNew).toBe(true);
+    expect(vm.toolbar.canOpenAnagram).toBe(true);
   });
 
-  it('derivePlayerToolbarVM: solving phase with cursor null → canOpenAnagram=false', () => {
+  it('toolbar: solving phase with cursor null → canOpenAnagram=false', () => {
     const state = makeSolvingState({ puzzle: makeBlankPuzzle(3) });
-    const vm = derivePlayerToolbarVM(state);
-    expect(vm.canOpenAnagram).toBe(false);
+    const vm = solvingShell(state);
+    expect(vm.toolbar.canOpenAnagram).toBe(false);
   });
 
-  it('derivePlayerToolbarVM: solving phase with cursor on a stray cell (no word) → canOpenAnagram=false', () => {
+  it('toolbar: solving phase with cursor on a stray cell (no word) → canOpenAnagram=false', () => {
     let puzzle = makeBlankPuzzle(3);
     let grid = puzzle.grid;
     grid = Grid.setCell(grid, Row.of(2), Col.of(1), Cell.black());
@@ -323,37 +313,38 @@ describe('derivePlayerToolbarVM', () => {
       puzzle,
       cursor: makeCursor(2, 2, 'across'),
     });
-    const vm = derivePlayerToolbarVM(state);
-    expect(vm.canOpenAnagram).toBe(false);
+    const vm = solvingShell(state);
+    expect(vm.toolbar.canOpenAnagram).toBe(false);
   });
 
-  it('derivePlayerToolbarVM: solving phase with checkResult containing incorrectCells → canClearErrors=true', () => {
+  it('toolbar: solving phase with checkResult containing incorrectCells → canClearErrors=true', () => {
     const state = makeSolvingState({
       puzzle: makeBlankPuzzle(3),
       checkResult: makeCheckResult('complete-incorrect', 2, 0),
     });
-    const vm = derivePlayerToolbarVM(state);
-    expect(vm.canClearErrors).toBe(true);
+    const vm = solvingShell(state);
+    expect(vm.toolbar.canClearErrors).toBe(true);
   });
 
-  it('derivePlayerToolbarVM: solving phase with checkResult containing no incorrectCells → canClearErrors=false', () => {
+  it('toolbar: solving phase with checkResult containing no incorrectCells → canClearErrors=false', () => {
     const state = makeSolvingState({
       puzzle: makeBlankPuzzle(3),
       checkResult: makeCheckResult('complete-correct', 0, 0),
     });
-    const vm = derivePlayerToolbarVM(state);
-    expect(vm.canClearErrors).toBe(false);
+    const vm = solvingShell(state);
+    expect(vm.toolbar.canClearErrors).toBe(false);
   });
 });
 
-describe('deriveCheckResultVM', () => {
-  it('deriveCheckResultVM: null input → null output', () => {
-    expect(deriveCheckResultVM(null)).toBeNull();
+describe('derivePlayerShellVM: checkResult', () => {
+  it('checkResult: solving state with checkResult null → null', () => {
+    const state = makeSolvingState({ puzzle: makeBlankPuzzle(3) });
+    expect(solvingShell(state).checkResult).toBeNull();
   });
 
-  it('deriveCheckResultVM: complete-correct → message "Puzzle solved!" and counts from result', () => {
+  it('checkResult: complete-correct → message "Puzzle solved!" and counts from result', () => {
     const result = makeCheckResult('complete-correct', 0, 0);
-    const vm = deriveCheckResultVM(result);
+    const vm = solvingShell(makeSolvingState({ puzzle: makeBlankPuzzle(3), checkResult: result })).checkResult;
     expect(vm).toEqual({
       classification: 'complete-correct',
       incorrectCount: 0,
@@ -363,9 +354,9 @@ describe('deriveCheckResultVM', () => {
     });
   });
 
-  it('deriveCheckResultVM: incomplete-correct → "Looks good so far..." message and counts', () => {
+  it('checkResult: incomplete-correct → "Looks good so far..." message and counts', () => {
     const result = makeCheckResult('incomplete-correct', 0, 3);
-    const vm = deriveCheckResultVM(result);
+    const vm = solvingShell(makeSolvingState({ puzzle: makeBlankPuzzle(3), checkResult: result })).checkResult;
     expect(vm?.message).toBe(
       'Looks good so far. No incorrect letters, but some empty cells remain.',
     );
@@ -373,46 +364,46 @@ describe('deriveCheckResultVM', () => {
     expect(vm?.emptyCount).toBe(3);
   });
 
-  it('deriveCheckResultVM: complete-incorrect → "Some letters are incorrect." message and counts', () => {
+  it('checkResult: complete-incorrect → "Some letters are incorrect." message and counts', () => {
     const result = makeCheckResult('complete-incorrect', 2, 0);
-    const vm = deriveCheckResultVM(result);
+    const vm = solvingShell(makeSolvingState({ puzzle: makeBlankPuzzle(3), checkResult: result })).checkResult;
     expect(vm?.message).toBe('Some letters are incorrect.');
     expect(vm?.incorrectCount).toBe(2);
     expect(vm?.emptyCount).toBe(0);
   });
 
-  it('deriveCheckResultVM: incomplete-incorrect → "Some letters are incorrect and some cells are empty." message and counts', () => {
+  it('checkResult: incomplete-incorrect → "Some letters are incorrect and some cells are empty." message and counts', () => {
     const result = makeCheckResult('incomplete-incorrect', 1, 2);
-    const vm = deriveCheckResultVM(result);
+    const vm = solvingShell(makeSolvingState({ puzzle: makeBlankPuzzle(3), checkResult: result })).checkResult;
     expect(vm?.message).toBe('Some letters are incorrect and some cells are empty.');
     expect(vm?.incorrectCount).toBe(1);
     expect(vm?.emptyCount).toBe(2);
   });
 
-  it('deriveCheckResultVM: incorrectCount and emptyCount reflect checkResult.incorrectCells.length and .emptyCells.length', () => {
+  it('checkResult: incorrectCount and emptyCount reflect checkResult.incorrectCells.length and .emptyCells.length', () => {
     const result = makeCheckResult('incomplete-incorrect', 5, 7);
-    const vm = deriveCheckResultVM(result);
+    const vm = solvingShell(makeSolvingState({ puzzle: makeBlankPuzzle(3), checkResult: result })).checkResult;
     expect(vm?.incorrectCount).toBe(5);
     expect(vm?.emptyCount).toBe(7);
   });
 
-  it('deriveCheckResultVM: complete-correct → announcement "Puzzle solved!"', () => {
+  it('checkResult: complete-correct → announcement "Puzzle solved!"', () => {
     const result = makeCheckResult('complete-correct', 0, 0);
-    const vm = deriveCheckResultVM(result);
+    const vm = solvingShell(makeSolvingState({ puzzle: makeBlankPuzzle(3), checkResult: result })).checkResult;
     expect(vm?.announcement).toBe('Puzzle solved!');
   });
 
-  it('deriveCheckResultVM: incomplete-incorrect 1/2 → announcement includes " (1 incorrect) (2 empty)"', () => {
+  it('checkResult: incomplete-incorrect 1/2 → announcement includes " (1 incorrect) (2 empty)"', () => {
     const result = makeCheckResult('incomplete-incorrect', 1, 2);
-    const vm = deriveCheckResultVM(result);
+    const vm = solvingShell(makeSolvingState({ puzzle: makeBlankPuzzle(3), checkResult: result })).checkResult;
     expect(vm?.announcement).toBe(
       'Some letters are incorrect and some cells are empty. (1 incorrect) (2 empty)',
     );
   });
 
-  it('deriveCheckResultVM: incorrectCount 0 → no incorrect clause in announcement', () => {
+  it('checkResult: incorrectCount 0 → no incorrect clause in announcement', () => {
     const result = makeCheckResult('incomplete-correct', 0, 3);
-    const vm = deriveCheckResultVM(result);
+    const vm = solvingShell(makeSolvingState({ puzzle: makeBlankPuzzle(3), checkResult: result })).checkResult;
     expect(vm?.announcement).toBe(
       'Looks good so far. No incorrect letters, but some empty cells remain. (3 empty)',
     );

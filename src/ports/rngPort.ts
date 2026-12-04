@@ -10,5 +10,3 @@ export function createRngPort(): Rng {
     },
   };
 }
-
-export const rngPort: Rng = createRngPort();

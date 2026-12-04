@@ -85,5 +85,3 @@ export function createFilePickPort(): FilePickPort {
     },
   };
 }
-
-export const filePickPort: FilePickPort = createFilePickPort();

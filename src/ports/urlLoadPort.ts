@@ -17,8 +17,7 @@ function coerceError(err: unknown): Error {
 // content-type sniff: hosts serving JSON as text/plain are legitimate, and
 // parsePuzzle downstream is the byte gate. The timeout cap exists because a
 // fetch cannot be user-cancelled once issued — abort-on-timeout is the only
-// bound on the wait. Per-call locals only; the module-level urlLoadPort
-// singleton is a benign stateless instance per the port contract.
+// bound on the wait. Per-call locals only.
 export function createUrlLoadPort(): UrlLoadPort {
   return {
     async load(url: string): Promise<UrlLoadResult> {
@@ -52,5 +51,3 @@ export function createUrlLoadPort(): UrlLoadPort {
     },
   };
 }
-
-export const urlLoadPort: UrlLoadPort = createUrlLoadPort();

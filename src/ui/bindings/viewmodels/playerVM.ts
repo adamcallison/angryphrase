@@ -22,7 +22,7 @@ export type ActiveClueBannerVM = {
   announcement: string;
 };
 
-export type PlayerCluePanelVM = CluePanelVM;
+type PlayerCluePanelVM = CluePanelVM;
 
 export type PlayerToolbarVM = {
   canCheck: boolean;
@@ -64,12 +64,12 @@ function emptyBanner(): ActiveClueBannerVM {
   };
 }
 
-export function deriveActiveClueBannerVM(input: {
-  puzzle: Puzzle | null;
+function deriveActiveClueBannerVM(input: {
+  puzzle: Puzzle;
   cursor: Cursor;
 }): ActiveClueBannerVM {
   const { puzzle, cursor } = input;
-  if (puzzle === null || cursor === null) {
+  if (cursor === null) {
     return emptyBanner();
   }
 
@@ -98,7 +98,7 @@ export function deriveActiveClueBannerVM(input: {
   };
 }
 
-export function derivePlayerCluePanelVM(input: {
+function derivePlayerCluePanelVM(input: {
   puzzle: Puzzle;
   highlightedWordKey: WordKey | null;
 }): PlayerCluePanelVM {
@@ -110,7 +110,7 @@ export function derivePlayerCluePanelVM(input: {
   });
 }
 
-export function derivePlayerToolbarVM(
+function derivePlayerToolbarVM(
   state: Extract<PlayerState, { phase: 'solving' }>,
 ): PlayerToolbarVM {
   const hasIncorrect =
@@ -127,7 +127,7 @@ export function derivePlayerToolbarVM(
   };
 }
 
-export function deriveCheckResultVM(
+function deriveCheckResultVM(
   checkResult: CheckResult | null,
 ): PlayerCheckResultVM {
   if (checkResult === null) {

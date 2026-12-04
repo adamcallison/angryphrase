@@ -1,13 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
-import {
-  createFilePickActions,
-  type FilePickActions,
-  type FilePickFailureIntent,
-} from '../../../src/ui/bindings/filePickActions';
+import { createFilePickActions, type FilePickActions } from '../../../src/ui/bindings/filePickActions';
 import type { AppStore } from '../../../src/ui/bindings/appStore.svelte';
 import type { PickResult, DroppedFileResult } from '../../../src/domain/ports/ports';
 
-type TargetedFilePickIntent = { target: 'builder' | 'player' } & FilePickFailureIntent;
+type TargetedFilePickIntent = {
+  target: 'builder' | 'player';
+} & ({ kind: 'report-import-read-failure' } | { kind: 'report-pick-failure' });
 
 describe('filePickActions.ts', () => {
   function makeStore(filePick: {

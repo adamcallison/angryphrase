@@ -64,7 +64,7 @@ export type BuilderToolbarVM = {
   violationAnnouncement: string;
 };
 
-export type DisplacedClueEntryVM = {
+type DisplacedClueEntryVM = {
   id: DisplacedClueId;
   clue: string;
   direction: Direction;
@@ -90,7 +90,7 @@ export type BuilderShellVM = {
   author: string;
 };
 
-export function deriveBuilderToolbarVM(state: BuilderState): BuilderToolbarVM {
+function deriveBuilderToolbarVM(state: BuilderState): BuilderToolbarVM {
   const isBlank = BuilderState.isBlank(state);
   const markerFlags = state.cursor
     ? Grid.cellAt(state.puzzle.grid, state.cursor.row, state.cursor.col).marker
@@ -112,7 +112,7 @@ export function deriveBuilderToolbarVM(state: BuilderState): BuilderToolbarVM {
   };
 }
 
-export function deriveDisplacedCluesPanelVM(state: BuilderState): DisplacedCluesPanelVM {
+function deriveDisplacedCluesPanelVM(state: BuilderState): DisplacedCluesPanelVM {
   const entries = state.displacedClues.map((d) => ({
     id: d.id,
     clue: d.clue,
@@ -122,7 +122,7 @@ export function deriveDisplacedCluesPanelVM(state: BuilderState): DisplacedClues
   return { entries, emptyMessage: 'No displaced clues' };
 }
 
-export function deriveBuilderSubModeBannerVM(state: BuilderState): BuilderSubModeBannerVM {
+function deriveBuilderSubModeBannerVM(state: BuilderState): BuilderSubModeBannerVM {
   const { subMode } = state;
   if (subMode.kind === 'none') {
     return { kind: 'none' };

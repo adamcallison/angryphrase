@@ -32,7 +32,7 @@ export type BuilderToolbarActions = {
   importDroppedFile(file: File): void;
 };
 
-export type BuilderGridActions = {
+type BuilderGridActions = {
   selectCell(row: number, col: number): void;
   clickCell(row: number, col: number): void;
   typeLetter(letter: string): void;

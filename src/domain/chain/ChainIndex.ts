@@ -4,7 +4,7 @@ import type { WordMap } from '../word/WordMap';
 import { WordMap as WordMapCtor } from '../word/WordMap';
 import { WordKey as WordKeyCtor } from '../word/WordKey';
 
-export type Chain = { head: WordKey; members: Word[] };
+type Chain = { head: WordKey; members: Word[] };
 
 export type ChainIndex = {
   word(key: WordKey): Word | undefined;

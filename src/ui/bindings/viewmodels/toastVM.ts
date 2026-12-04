@@ -21,7 +21,7 @@ export type ToastVM = {
   announcement: string;
 };
 
-export function deriveToastVM(toast: Toast): ToastVM {
+function deriveToastVM(toast: Toast): ToastVM {
   const message = renderToastReason(toast.reason);
   return {
     id: toast.id,

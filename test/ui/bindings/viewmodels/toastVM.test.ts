@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { deriveToastVM, deriveToastListVM } from '../../../../src/ui/bindings/viewmodels/toastVM';
+import { deriveToastListVM } from '../../../../src/ui/bindings/viewmodels/toastVM';
+import type { ToastVM } from '../../../../src/ui/bindings/viewmodels/toastVM';
 import type { Toast } from '../../../../src/domain/notifications/Toast';
 import type { ToastReason } from '../../../../src/domain/notifications/ToastReason';
 import { brand } from '../../../../src/domain/brand';
@@ -16,10 +17,16 @@ function fixture(kind: Toast['kind'], reason: ToastReason): Toast {
   };
 }
 
-describe('deriveToastVM', () => {
-  it('deriveToastVM: projects id, kind, message, ttlMs; drops createdAt', () => {
+function soleVM(toast: Toast): ToastVM {
+  const vms = deriveToastListVM([toast]);
+  if (vms.length !== 1) throw new Error('expected exactly one toast VM');
+  return vms[0]!;
+}
+
+describe('deriveToastListVM', () => {
+  it('deriveToastListVM: single toast — projects id, kind, message, ttlMs; drops createdAt', () => {
     const toast: Toast = fixture('info', { code: 'edit-clue-non-head' });
-    const vm = deriveToastVM(toast);
+    const vm = soleVM(toast);
     expect(vm.id).toBe(toast.id);
     expect(vm.kind).toBe('info');
     expect(vm.message).toBe('Cannot edit clue of a non-head chain word.');
@@ -27,21 +34,19 @@ describe('deriveToastVM', () => {
     expect(vm).not.toHaveProperty('createdAt');
   });
 
-  it('deriveToastVM: preserves branded ToastId (referential equality)', () => {
+  it('deriveToastListVM: single toast — preserves branded ToastId (referential equality)', () => {
     const toast: Toast = fixture('warning', { code: 'import-read-failure' });
-    const vm = deriveToastVM(toast);
+    const vm = soleVM(toast);
     expect(vm.id).toBe(toast.id);
   });
 
-  it('deriveToastVM: announcement prefixes the kind word for each ToastKind', () => {
-    expect(deriveToastVM(fixture('info', { code: 'download-failure' })).announcement).toBe('Info: Download failed. Please try again.');
-    expect(deriveToastVM(fixture('success', { code: 'download-failure' })).announcement).toBe('Success: Download failed. Please try again.');
-    expect(deriveToastVM(fixture('warning', { code: 'download-failure' })).announcement).toBe('Warning: Download failed. Please try again.');
-    expect(deriveToastVM(fixture('error', { code: 'download-failure' })).announcement).toBe('Error: Download failed. Please try again.');
+  it('deriveToastListVM: single toast — announcement prefixes the kind word for each ToastKind', () => {
+    expect(soleVM(fixture('info', { code: 'download-failure' })).announcement).toBe('Info: Download failed. Please try again.');
+    expect(soleVM(fixture('success', { code: 'download-failure' })).announcement).toBe('Success: Download failed. Please try again.');
+    expect(soleVM(fixture('warning', { code: 'download-failure' })).announcement).toBe('Warning: Download failed. Please try again.');
+    expect(soleVM(fixture('error', { code: 'download-failure' })).announcement).toBe('Error: Download failed. Please try again.');
   });
-});
 
-describe('deriveToastListVM', () => {
   it('deriveToastListVM: maps over the array in order', () => {
     const a: Toast = fixture('info', { code: 'import-read-failure' });
     const b: Toast = fixture('success', { code: 'import-pick-failure' });

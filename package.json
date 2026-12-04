@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "lint": "eslint . && madge --circular --extensions ts,svelte src/",
+    "lint": "eslint . && madge --circular --extensions ts,svelte src/ && knip --production",
     "typecheck": "svelte-check --tsconfig ./tsconfig.json",
     "ci": "npm run lint && npm run typecheck && npm run test && npm run build && npm run test:e2e"
   },
@@ -27,6 +27,7 @@
     "eslint": "^9.17.0",
     "eslint-plugin-svelte": "^2.46.0",
     "jsdom": "^29.1.1",
+    "knip": "^6.51.1",
     "madge": "^8.0.0",
     "postcss": "^8.4.49",
     "svelte": "^5.0.0",

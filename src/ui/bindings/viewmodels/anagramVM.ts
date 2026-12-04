@@ -6,7 +6,7 @@ import type { AnagramInputRejection } from '../../../domain/anagram/Anagram';
 import { Anagram } from '../../../domain/anagram/Anagram';
 import { ChainIndex } from '../../../domain/chain/ChainIndex';
 
-export type AnagramTileVM = {
+type AnagramTileVM = {
   position: number;
   fixed: boolean;
   letter: string | null;

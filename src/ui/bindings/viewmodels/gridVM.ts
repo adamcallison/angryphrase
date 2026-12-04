@@ -6,11 +6,9 @@ import { WordTopology } from '../../../domain/grid/WordTopology';
 import type { Word } from '../../../domain/word/Word';
 import type { Cursor } from '../../../domain/grid/Cursor';
 
-export type { CellSeparator };
-
 export type CellHilite = 'none' | 'selected' | 'in-word';
 
-export type GridCellVM = {
+type GridCellVM = {
   row: number;
   col: number;
   black: boolean;
