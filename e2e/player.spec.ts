@@ -1,0 +1,123 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// Grid cells mint 1-based accessible names ("Row {r+1}, column {c+1}, …"), so
+// the locators below take 0-based puzzle coordinates and translate.
+const FIXTURE_PATH = 'e2e/fixtures/e2e-fixture-puzzle.json';
+
+function cell(page: Page, row: number, col: number) {
+  const name = new RegExp(`Row ${row + 1}, column ${col + 1},`);
+  return page.getByRole('gridcell', { name });
+}
+
+async function openImportScreen(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Import a puzzle to start solving', exact: true })
+  ).toBeVisible();
+}
+
+async function importFixturePuzzle(page: Page): Promise<void> {
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: 'Pick a puzzle JSON file' }).click()
+  ]);
+  await chooser.setFiles(FIXTURE_PATH);
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'E2E Fixture Puzzle', exact: true })
+  ).toBeVisible();
+}
+
+async function startSolvingFixturePuzzle(page: Page): Promise<void> {
+  await page.goto('/');
+  await openImportScreen(page);
+  await importFixturePuzzle(page);
+}
+
+test('player: import, solve, check', async ({ page }) => {
+  await startSolvingFixturePuzzle(page);
+
+  await expect(page.getByText('Feline pet')).toBeVisible();
+
+  await cell(page, 0, 0).click();
+  await page.keyboard.type('CAT');
+  await cell(page, 1, 0).click();
+  await page.keyboard.type('ARE');
+  await cell(page, 2, 0).click();
+  await page.keyboard.type('TEN');
+
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  // The toolbar mirrors the same sentence into an sr-only live region; .first()
+  // is the on-screen message div, which precedes the live region in DOM order.
+  await expect(page.getByText('Puzzle solved!').first()).toBeVisible();
+});
+
+test('player: wrong letter, check, clear errors', async ({ page }) => {
+  await startSolvingFixturePuzzle(page);
+
+  await cell(page, 0, 0).click();
+  await page.keyboard.type('CAT');
+  await cell(page, 1, 0).click();
+  await page.keyboard.type('QRE');
+
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await expect(
+    page.getByText('Some letters are incorrect and some cells are empty.').first()
+  ).toBeVisible();
+  await expect(page.getByText('(1 incorrect)').first()).toBeVisible();
+  await expect(page.getByText('(3 empty)').first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Clear Errors', exact: true }).click();
+  await expect(cell(page, 1, 0)).toHaveAccessibleName(/empty/);
+  await expect(cell(page, 1, 1)).toHaveAccessibleName(/letter R/);
+});
+
+test('player: progress persists across reload via pagehide flush', async ({ page }) => {
+  await startSolvingFixturePuzzle(page);
+
+  await cell(page, 0, 0).click();
+  await page.keyboard.type('CAT');
+
+  // The pagehide flush is the wiring under test: reload immediately, no waits.
+  await page.reload();
+
+  await openImportScreen(page);
+  await importFixturePuzzle(page);
+
+  await expect(cell(page, 0, 0)).toHaveAccessibleName(/letter C/);
+});
+
+test('player: URL import', async ({ page }) => {
+  await page.route('**/e2e-puzzle.json', (route) =>
+    route.fulfill({ path: FIXTURE_PATH, contentType: 'application/json' })
+  );
+
+  await page.goto('/');
+  await openImportScreen(page);
+  await page.locator('#puzzle-url').fill('http://localhost:4173/e2e-puzzle.json');
+  await page.getByRole('button', { name: 'Load from URL' }).click();
+
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'E2E Fixture Puzzle', exact: true })
+  ).toBeVisible();
+});
+
+test('player: anagram helper round trip', async ({ page }) => {
+  await startSolvingFixturePuzzle(page);
+
+  await cell(page, 0, 0).click();
+  await page.getByRole('button', { name: 'Anagram Helper' }).click();
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+
+  await page.getByLabel('Your attempt:').fill('CAT');
+  await expect(page.getByText('Entered: 3 / 3')).toBeVisible();
+
+  // The scrambled arrangement is RNG-dependent and is deliberately not asserted.
+  await page.getByRole('button', { name: 'Scramble' }).click();
+  await expect(dialog).toBeVisible();
+  await expect(page.getByText('Entered: 3 / 3')).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});

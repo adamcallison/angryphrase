@@ -108,6 +108,7 @@
             <input
               type="text"
               class="rounded border border-gray-300 px-2 py-1 text-sm focus-ring"
+              aria-label={entry.clueInputLabel}
               bind:this={inputRefs[entry.id]}
               value={valueFor(entry.id, entry.displayClue)}
               oninput={(e) => setDraft(entry.id, e.currentTarget.value)}

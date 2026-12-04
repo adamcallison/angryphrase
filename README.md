@@ -38,11 +38,14 @@ All scripts:
 | `npm run build` | Production build → single-file `dist/index.html` |
 | `npm run preview` | Preview the built artifact |
 | `npm run test` | Vitest (pure-logic unit tests, one file per source module) |
+| `npm run test:e2e` | Playwright e2e smoke suite (builds + previews the production artifact first) |
 | `npm run lint` | ESLint + `madge --circular` (cycle backstop) |
 | `npm run typecheck` | `svelte-check` |
-| `npm run ci` | lint + typecheck + test + build (what CI runs) |
+| `npm run ci` | lint + typecheck + test + build + e2e — the full CI gate |
 
-CI (`.github/workflows/deploy.yml`): `npm run ci` on push to `main`, then deploys the `dist/` artifact to GitHub Pages.
+The full local gate (`npm run ci`) needs a one-time `npx playwright install chromium` before its first run.
+
+CI (`.github/workflows/deploy.yml`): install Playwright's chromium, then `npm run ci` on push to `main`, then deploys the `dist/` artifact to GitHub Pages.
 
 ## Architecture
 

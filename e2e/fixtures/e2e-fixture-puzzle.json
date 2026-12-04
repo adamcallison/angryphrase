@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "type": "complete",
+  "key": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "title": "E2E Fixture Puzzle",
+  "author": "Playwright",
+  "gridSize": 3,
+  "grid": [
+    [
+      { "black": false, "puzzleLetter": "C", "spaceRight": false, "spaceBottom": false, "hyphenRight": false, "hyphenBottom": false },
+      { "black": false, "puzzleLetter": "A", "spaceRight": false, "spaceBottom": false, "hyphenRight": false, "hyphenBottom": false },
+      { "black": false, "puzzleLetter": "T", "spaceRight": false, "spaceBottom": false, "hyphenRight": false, "hyphenBottom": false }
+    ],
+    [
+      { "black": false, "puzzleLetter": "A", "spaceRight": false, "spaceBottom": false, "hyphenRight": false, "hyphenBottom": false },
+      { "black": false, "puzzleLetter": "R", "spaceRight": false, "spaceBottom": false, "hyphenRight": false, "hyphenBottom": false },
+      { "black": false, "puzzleLetter": "E", "spaceRight": false, "spaceBottom": false, "hyphenRight": false, "hyphenBottom": false }
+    ],
+    [
+      { "black": false, "puzzleLetter": "T", "spaceRight": false, "spaceBottom": false, "hyphenRight": false, "hyphenBottom": false },
+      { "black": false, "puzzleLetter": "E", "spaceRight": false, "spaceBottom": false, "hyphenRight": false, "hyphenBottom": false },
+      { "black": false, "puzzleLetter": "N", "spaceRight": false, "spaceBottom": false, "hyphenRight": false, "hyphenBottom": false }
+    ]
+  ],
+  "words": [
+    { "startRow": 0, "startCol": 0, "direction": "across", "length": 3, "clue": "Feline pet", "nextWord": null },
+    { "startRow": 1, "startCol": 0, "direction": "across", "length": 3, "clue": "Form of 'to be'", "nextWord": null },
+    { "startRow": 2, "startCol": 0, "direction": "across", "length": 3, "clue": "Number after nine", "nextWord": null },
+    { "startRow": 0, "startCol": 0, "direction": "down", "length": 3, "clue": "Also a feline", "nextWord": null },
+    { "startRow": 0, "startCol": 1, "direction": "down", "length": 3, "clue": "What we ___ here", "nextWord": null },
+    { "startRow": 0, "startCol": 2, "direction": "down", "length": 3, "clue": "Bowling pin count", "nextWord": null }
+  ]
+}

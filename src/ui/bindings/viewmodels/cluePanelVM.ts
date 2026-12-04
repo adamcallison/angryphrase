@@ -19,6 +19,7 @@ export type ClueEntryVM = {
   hasOutgoingNextWord: boolean;
   isSelected: boolean;
   selectLabel: string;
+  clueInputLabel: string;
   isStartableJoinSource: boolean;
   isLinkableFromJoinSource: boolean;
   isUnjoinable: boolean;
@@ -86,6 +87,7 @@ export function deriveCluePanelVM(input: {
       hasOutgoingNextWord,
       isSelected,
       selectLabel: `Select clue ${entryNumber} ${direction}`,
+      clueInputLabel: `Clue for ${entryNumber} ${direction}`,
       isStartableJoinSource,
       isLinkableFromJoinSource,
       isUnjoinable,

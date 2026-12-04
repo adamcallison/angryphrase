@@ -5,7 +5,7 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["vite/client", "vitest/globals", "svelte"],
+    "types": ["vite/client", "vitest/globals", "svelte", "node"],
     "resolveJsonModule": true,
     "verbatimModuleSyntax": true,
     "noUncheckedIndexedAccess": true,
@@ -15,6 +15,6 @@
     "allowJs": true,
     "noEmit": true
   },
-  "include": ["src/**/*", "test/**/*"],
+  "include": ["src/**/*", "test/**/*", "e2e/**/*", "playwright.config.ts"],
   "exclude": ["node_modules", "dist", "puzzles", "converted-puzzles", "llmworkspace"]
 }
