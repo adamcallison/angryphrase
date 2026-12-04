@@ -27,6 +27,7 @@ import type { Word } from '../../../../src/domain/word/Word';
 import { DisplacedClue } from '../../../../src/domain/builder/DisplacedClue';
 import type { DisplacedClue as DisplacedClueType } from '../../../../src/domain/builder/DisplacedClue';
 import { SeededRng } from '../../../fakes/SeededRng';
+import { whiteGrid } from '../../../helpers/whiteGrid';
 
 function makeKey(): PuzzleKey {
   return PuzzleKey.try('00000000-0000-4000-8000-000000000000')!;
@@ -34,6 +35,12 @@ function makeKey(): PuzzleKey {
 
 function makeBlankState(size: number) {
   return BuilderState.blank(GridSize.of(size), makeKey());
+}
+
+function makeWhiteCanvasState(size: number) {
+  // Explicit white canvas: the fresh-state minter is all-black, but these
+  // fixtures derive view-models over grids with white cells.
+  return stateWithGrid(makeBlankState(size), whiteGrid(GridSize.of(size)));
 }
 
 function stateWithGrid(state: BuilderState, grid: Grid): BuilderState {
@@ -110,16 +117,18 @@ function makeDisplacedClue(rng: SeededRng, clue: string, direction: Direction): 
 }
 
 describe('deriveBuilderToolbarVM', () => {
-  it('deriveBuilderToolbarVM: blank state — canSwitchToDesignWithoutConfirm=true, canChangeGridSize=true, canExportComplete=false (empty grid has missing letters)', () => {
+  it('deriveBuilderToolbarVM: blank state — canSwitchToDesignWithoutConfirm=true, canChangeGridSize=true, canExportComplete=false (a zero-word puzzle is never complete)', () => {
     const state = makeBlankState(5);
     const vm = deriveBuilderToolbarVM(state);
     expect(vm.canSwitchToDesignWithoutConfirm).toBe(true);
     expect(vm.canChangeGridSize).toBe(true);
     expect(vm.canExportComplete).toBe(false);
+    expect(vm.violationSummary).toEqual([{ count: 1, label: 'no words' }]);
+    expect(vm.violationAnnouncement).toBe('no words');
   });
 
   it('deriveBuilderToolbarVM: state with answer letters, blank=false — canChangeGridSize=false, canSwitchToDesignWithoutConfirm=false', () => {
-    let state = makeBlankState(3);
+    let state = makeWhiteCanvasState(3);
     state = stateWithAnswerLetter(state, 0, 0, 'A');
     const vm = deriveBuilderToolbarVM(state);
     expect(vm.canChangeGridSize).toBe(false);
@@ -157,7 +166,7 @@ describe('deriveBuilderToolbarVM', () => {
   });
 
   it('deriveBuilderToolbarVM: cursor set → cellSelected=true, markerFlags=selected cell marker', () => {
-    let state = makeBlankState(3);
+    let state = makeWhiteCanvasState(3);
     const marked = CellMarker.write(CellMarker.EMPTY, 'right', 'space');
     state = stateWithCellMarker(state, 1, 2, marked);
     state = stateWithCursor(state, { row: Row.of(1), col: Col.of(2), direction: 'across' });
@@ -167,7 +176,7 @@ describe('deriveBuilderToolbarVM', () => {
   });
 
   it('deriveBuilderToolbarVM: canExportComplete true when all cells filled and head clues present', () => {
-    let state = makeBlankState(2);
+    let state = makeWhiteCanvasState(2);
     state = stateWithAnswerLetter(state, 0, 0, 'A');
     state = stateWithAnswerLetter(state, 0, 1, 'B');
     state = stateWithAnswerLetter(state, 1, 0, 'C');
@@ -180,7 +189,7 @@ describe('deriveBuilderToolbarVM', () => {
   });
 
   it('toolbar VM maps export-complete violations to a grouped summary', () => {
-    let state = makeBlankState(2);
+    let state = makeWhiteCanvasState(2);
     state = stateWithAnswerLetter(state, 0, 0, 'A');
     state = stateWithAnswerLetter(state, 0, 1, 'B');
     state = stateWithAnswerLetter(state, 1, 0, 'C');
@@ -193,7 +202,7 @@ describe('deriveBuilderToolbarVM', () => {
   });
 
   it('toolbar VM includes the non-head-clue summary when a non-head word carries a clue', () => {
-    let state = makeBlankState(2);
+    let state = makeWhiteCanvasState(2);
     state = stateWithAnswerLetter(state, 0, 0, 'A');
     state = stateWithAnswerLetter(state, 0, 1, 'B');
     state = stateWithAnswerLetter(state, 1, 0, 'C');
@@ -224,7 +233,7 @@ describe('deriveBuilderToolbarVM', () => {
   });
 
   it('deriveBuilderToolbarVM: no violations → violationAnnouncement is empty string', () => {
-    let state = makeBlankState(2);
+    let state = makeWhiteCanvasState(2);
     state = stateWithAnswerLetter(state, 0, 0, 'A');
     state = stateWithAnswerLetter(state, 0, 1, 'B');
     state = stateWithAnswerLetter(state, 1, 0, 'C');
@@ -237,7 +246,7 @@ describe('deriveBuilderToolbarVM', () => {
   });
 
   it('deriveBuilderToolbarVM: single violation kind → violationAnnouncement is its label alone', () => {
-    let state = makeBlankState(2);
+    let state = makeWhiteCanvasState(2);
     state = stateWithAnswerLetter(state, 0, 0, 'A');
     state = stateWithAnswerLetter(state, 0, 1, 'B');
     state = stateWithAnswerLetter(state, 1, 0, 'C');
@@ -250,7 +259,7 @@ describe('deriveBuilderToolbarVM', () => {
   });
 
   it('deriveBuilderToolbarVM: multiple violation kinds → labels joined with "; " in summary order', () => {
-    let state = makeBlankState(2);
+    let state = makeWhiteCanvasState(2);
     state = stateWithWords(state, [
       makeWord({ startRow: 0, startCol: 0, direction: 'across', number: 1, length: 2, clue: '' }),
     ]);
@@ -259,7 +268,7 @@ describe('deriveBuilderToolbarVM', () => {
   });
 
   it('toolbar VM violationSummary is empty when the puzzle is complete', () => {
-    let state = makeBlankState(2);
+    let state = makeWhiteCanvasState(2);
     state = stateWithAnswerLetter(state, 0, 0, 'A');
     state = stateWithAnswerLetter(state, 0, 1, 'B');
     state = stateWithAnswerLetter(state, 1, 0, 'C');
@@ -362,7 +371,7 @@ describe('deriveBuilderSubModeBannerVM', () => {
 
 describe('deriveBuilderShellVM', () => {
   it('deriveBuilderShellVM: composes all four sub-VMs + grid VM (whichLetter=answer) + clue panel VM (isBuilder=true)', () => {
-    let state = makeBlankState(3);
+    let state = makeWhiteCanvasState(3);
     state = stateWithAnswerLetter(state, 0, 0, 'A');
     state = stateWithWords(state, [
       makeWord({ startRow: 0, startCol: 0, direction: 'across', number: 1, length: 2, clue: 'Head clue' }),
@@ -379,7 +388,7 @@ describe('deriveBuilderShellVM', () => {
   });
 
   it('deriveBuilderShellVM: cursor on a word → grid cells in that word get hilite=in-word; cursor cell hilite=selected', () => {
-    let state = makeBlankState(3);
+    let state = makeWhiteCanvasState(3);
     state = stateWithWords(state, [
       makeWord({ startRow: 0, startCol: 0, direction: 'across', number: 1, length: 3, clue: 'Across' }),
     ]);
@@ -392,7 +401,7 @@ describe('deriveBuilderShellVM', () => {
   });
 
   it('deriveBuilderShellVM: grid highlights all chain members when cursor on a chain member', () => {
-    let state = makeBlankState(3);
+    let state = makeWhiteCanvasState(3);
     const tail = makeWord({ startRow: 1, startCol: 0, direction: 'across', number: 2, length: 2, clue: 'Tail' });
     const head = makeWord({
       startRow: 0,

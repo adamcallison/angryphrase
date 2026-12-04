@@ -66,7 +66,7 @@ describe('BuilderState', () => {
       puzzle.grid,
       Row.of(0),
       Col.of(0),
-      Cell.setAnswerLetter(puzzle.grid[0]![0]!, Letter.try('A')!),
+      Cell.setAnswerLetter(Cell.white(), Letter.try('A')!),
     );
     const state = {
       ...BuilderState.blank(GridSize.DEFAULT, key),

@@ -9,7 +9,8 @@ import { ChainIndex } from '../chain/ChainIndex';
 export type CompletenessViolation =
   | { kind: 'missing-answer-letter'; row: Row; col: Col }
   | { kind: 'missing-clue'; wordNumber: WordNumber; direction: Direction }
-  | { kind: 'non-head-clue'; wordNumber: WordNumber; direction: Direction };
+  | { kind: 'non-head-clue'; wordNumber: WordNumber; direction: Direction }
+  | { kind: 'no-words' };
 
 export type CompletenessViolationKind = CompletenessViolation['kind'];
 
@@ -40,6 +41,10 @@ export const CompletenessCheck: {
   clueViolations(words: Word[]): CompletenessViolation[] {
     const violations: CompletenessViolation[] = [];
     const index = ChainIndex.build(words);
+
+    if (words.length === 0) {
+      violations.push({ kind: 'no-words' });
+    }
 
     for (const w of words) {
       const isHead = index.isHead(w.key);

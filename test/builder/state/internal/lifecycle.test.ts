@@ -31,8 +31,8 @@ function nonBlankState() {
   return { ...base, puzzle: Puzzle.withGrid(base.puzzle, grid) };
 }
 
-function isBlankGrid(grid: ReturnType<typeof Grid.blank>): boolean {
-  return grid.every((row) => row.every((cell) => Cell.isWhite(cell)));
+function isAllBlackGrid(grid: Grid): boolean {
+  return grid.every((row) => row.every((cell) => cell.black));
 }
 
 describe('request-reset-builder', () => {
@@ -43,7 +43,7 @@ describe('request-reset-builder', () => {
     const result = handleRequestResetBuilder(state, rng);
 
     expect(result.state.puzzle.gridSize).toBe(state.puzzle.gridSize);
-    expect(isBlankGrid(result.state.puzzle.grid)).toBe(true);
+    expect(isAllBlackGrid(result.state.puzzle.grid)).toBe(true);
     expect(result.state.puzzle.key).not.toBe(originalKey);
   });
 
@@ -118,7 +118,7 @@ describe('confirm-reset-builder', () => {
     const result = handleConfirmResetBuilder(state, rng);
 
     expect(result.state.puzzle.gridSize).toBe(state.puzzle.gridSize);
-    expect(isBlankGrid(result.state.puzzle.grid)).toBe(true);
+    expect(isAllBlackGrid(result.state.puzzle.grid)).toBe(true);
     expect(result.state.mode).toBe('design');
     expect(result.state.subMode).toEqual({ kind: 'none' });
     expect(result.state.cursor).toBeNull();

@@ -18,6 +18,7 @@ import { WordLength } from '../../../../src/domain/word/WordLength';
 import type { Word } from '../../../../src/domain/word/Word';
 import { SeededRng } from '../../../fakes/SeededRng';
 import { brand } from '../../../../src/domain/brand';
+import { whiteGrid } from '../../../helpers/whiteGrid';
 
 const rng = new SeededRng(42);
 
@@ -60,7 +61,7 @@ function gridWithBlacks(grid: Grid, cells: [number, number][]): Grid {
 }
 
 function designState(size: GridSize, blackCells: [number, number][], words: Word[] = []) {
-  const grid = gridWithBlacks(Grid.blank(size), blackCells);
+  const grid = gridWithBlacks(whiteGrid(size), blackCells);
   const puzzle = Puzzle.withWords(
     Puzzle.withGrid(Puzzle.blank(size, PuzzleKey.generate(new SeededRng(2))), grid),
     words,
@@ -84,7 +85,9 @@ function withRightFlag(grid: Grid, row: number, col: number, flag: 'space' | 'hy
 
 describe('toggle-design-cell', () => {
   it('white cell becomes black', () => {
-    const state = blankState();
+    // Explicit white canvas: the fresh-state minter is all-black.
+    const grid = whiteGrid(GridSize.DEFAULT);
+    const state = { ...blankState(), puzzle: Puzzle.withGrid(blankState().puzzle, grid) };
 
     const result = handleToggleDesignCell(state, { target: 'builder', kind: 'toggle-design-cell', cell: cell(state.puzzle.grid, 0, 0) }, rng);
 
@@ -92,7 +95,7 @@ describe('toggle-design-cell', () => {
   });
 
   it('black cell becomes white', () => {
-    const grid = Grid.setCell(Grid.blank(GridSize.DEFAULT), Row.of(0), Col.of(0), Cell.black());
+    const grid = Grid.setCell(whiteGrid(GridSize.DEFAULT), Row.of(0), Col.of(0), Cell.black());
     const state = { ...blankState(), puzzle: Puzzle.withGrid(blankState().puzzle, grid) };
 
     const result = handleToggleDesignCell(state, { target: 'builder', kind: 'toggle-design-cell', cell: cell(state.puzzle.grid, 0, 0) }, rng);
@@ -204,7 +207,7 @@ describe('toggle-design-cell', () => {
     const letter = Letter.try('A')!;
     const marker = CellMarker.write(CellMarker.EMPTY, 'right', 'space');
     const whiteCell = Cell.setMarker(Cell.setAnswerLetter(Cell.white(), letter), marker);
-    const grid = Grid.setCell(Grid.blank(GridSize.DEFAULT), Row.of(0), Col.of(0), whiteCell);
+    const grid = Grid.setCell(whiteGrid(GridSize.DEFAULT), Row.of(0), Col.of(0), whiteCell);
     const state = { ...blankState(), puzzle: Puzzle.withGrid(blankState().puzzle, grid) };
 
     const afterBlack = handleToggleDesignCell(state, { target: 'builder', kind: 'toggle-design-cell', cell: cell(state.puzzle.grid, 0, 0) }, rng);
@@ -223,7 +226,7 @@ describe('toggle-design-cell', () => {
   it('toggle-design-cell threads reconciled boundary markers into the puzzle grid', () => {
     const size = GridSize.of(7);
     const bKey = key(0, 5, 'across');
-    const baseGrid = gridWithBlacks(Grid.blank(size), [
+    const baseGrid = gridWithBlacks(whiteGrid(size), [
       [0, 3],
       [0, 4],
     ]);
@@ -257,12 +260,12 @@ describe('change-grid-size', () => {
     expect(result.events).toEqual([]);
   });
 
-  it('when blank, all new cells are white and empty', () => {
+  it('when blank, all new cells are black and empty', () => {
     const state = BuilderState.blank(GridSize.of(15), PuzzleKey.generate(new SeededRng(1)));
 
     const result = handleChangeGridSize(state, { target: 'builder', kind: 'change-grid-size', size: GridSize.of(20) });
 
-    expect(Grid.cellAt(result.state.puzzle.grid, Row.of(5), Col.of(5))).toEqual(Cell.white());
+    expect(Grid.cellAt(result.state.puzzle.grid, Row.of(5), Col.of(5))).toEqual(Cell.black());
   });
 
   it('clears cursor and resets subMode to none', () => {

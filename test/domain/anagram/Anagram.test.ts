@@ -14,10 +14,11 @@ import { WordLength } from '../../../src/domain/word/WordLength';
 import { WordNumber } from '../../../src/domain/word/WordNumber';
 import type { Word } from '../../../src/domain/word/Word';
 import { SeededRng } from '../../fakes/SeededRng';
+import { whiteGrid } from '../../helpers/whiteGrid';
 
 describe('Anagram', () => {
   function blankGrid(size: number): CellType[][] {
-    return Grid.blank(GridSize.of(size));
+    return whiteGrid(GridSize.of(size));
   }
 
   function setPlayerLetter(grid: CellType[][], row: number, col: number, ch: string): CellType[][] {

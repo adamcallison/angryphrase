@@ -5,29 +5,30 @@ import { Col } from '../../../src/domain/grid/Col';
 import { Grid } from '../../../src/domain/grid/Grid';
 import { GridSize } from '../../../src/domain/grid/GridSize';
 import { Row } from '../../../src/domain/grid/Row';
+import { whiteGrid } from '../../helpers/whiteGrid';
 
 describe('Grid', () => {
   function blankGrid(size: number): Grid {
-    return Grid.blank(GridSize.of(size));
+    return whiteGrid(GridSize.of(size));
   }
 
-  it('Grid.blank(size) produces size×size grid of white cells', () => {
-    const grid = Grid.blank(GridSize.of(5));
+  it('Grid.black(size) produces size×size grid of black cells', () => {
+    const grid = Grid.black(GridSize.of(5));
     expect(grid).toHaveLength(5);
     for (const row of grid) {
       expect(row).toHaveLength(5);
       for (const cell of row) {
-        expect(Cell.isWhite(cell)).toBe(true);
+        expect(cell).toEqual(Cell.black());
       }
     }
   });
 
-  it('Grid.blank(2) and blank(25) hit the bounds', () => {
-    const small = Grid.blank(GridSize.of(2));
+  it('Grid.black(2) and black(25) hit the bounds', () => {
+    const small = Grid.black(GridSize.of(2));
     expect(small).toHaveLength(2);
     expect(small[0]).toHaveLength(2);
 
-    const large = Grid.blank(GridSize.of(25));
+    const large = Grid.black(GridSize.of(25));
     expect(large).toHaveLength(25);
     expect(large[0]).toHaveLength(25);
   });

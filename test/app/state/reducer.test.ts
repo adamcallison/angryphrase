@@ -14,6 +14,9 @@ import { Col } from '../../../src/domain/grid/Col';
 import { Grid } from '../../../src/domain/grid/Grid';
 import { Cell } from '../../../src/domain/grid/Cell';
 import { Letter } from '../../../src/domain/letter/Letter';
+import { WordDerivation } from '../../../src/domain/word/WordDerivation';
+import { Numbering } from '../../../src/domain/word/Numbering';
+import { whiteGrid } from '../../helpers/whiteGrid';
 
 describe('reduceApp', () => {
   function makeState() {
@@ -22,6 +25,16 @@ describe('reduceApp', () => {
 
   function makeDeps() {
     return { rng: new SeededRng(2), now: () => new FakeClock(1000).now() };
+  }
+
+  // Explicit white canvas: the fresh puzzle minter is all-black, but the
+  // routing fixtures below interact with white cells.
+  function whitePuzzle(size: GridSize, key: PuzzleKey): Puzzle {
+    const grid = whiteGrid(size);
+    return Puzzle.withWords(
+      Puzzle.withGrid(Puzzle.blank(size, key), grid),
+      Numbering.assign(grid, WordDerivation.derive(grid)),
+    );
   }
 
   it('navigate sets route and returns no events', () => {
@@ -177,7 +190,7 @@ describe('reduceApp', () => {
   it('reduceApp: ambiguous kind (select-cell) routes to Player when state.route="play" — verify state.player.cursor changes', () => {
     const state = makeState();
     const deps = makeDeps();
-    const puzzle = Puzzle.blank(GridSize.DEFAULT, PuzzleKey.generate(new SeededRng(5)));
+    const puzzle = whitePuzzle(GridSize.DEFAULT, PuzzleKey.generate(new SeededRng(5)));
     const playState = { ...state, route: 'play' as const, player: PlayerState.loaded(puzzle) };
     const result = reduceApp(playState, { target: 'player', kind: 'select-cell', cell: Grid.tryCoord(puzzle.grid, 0, 0)! }, deps);
     expect(result.state.player.phase).toBe('solving');
@@ -190,10 +203,16 @@ describe('reduceApp', () => {
   it('reduceApp: ambiguous kind (select-cell) routes to Builder when state.route="build" — verify state.builder.cursor changes', () => {
     const state = makeState();
     const deps = makeDeps();
+    // Explicit white canvas: the fresh builder state mints an all-black grid.
+    const grid = whiteGrid(GridSize.DEFAULT);
     const buildState = {
       ...state,
       route: 'build' as const,
-      builder: { ...state.builder, mode: 'fill' as const },
+      builder: {
+        ...state.builder,
+        mode: 'fill' as const,
+        puzzle: Puzzle.withGrid(state.builder.puzzle, grid),
+      },
     };
     const result = reduceApp(buildState, { target: 'builder', kind: 'select-cell', cell: Grid.tryCoord(buildState.builder.puzzle.grid, 0, 0)! }, deps);
     expect(result.state.builder.cursor).not.toBeNull();
@@ -204,7 +223,7 @@ describe('reduceApp', () => {
   it('reduceApp: ambiguous kind (type-letter) on play route goes to Player; backspace on build route goes to Builder', () => {
     const state = makeState();
     const deps = makeDeps();
-    const puzzle = Puzzle.blank(GridSize.DEFAULT, PuzzleKey.generate(new SeededRng(6)));
+    const puzzle = whitePuzzle(GridSize.DEFAULT, PuzzleKey.generate(new SeededRng(6)));
     const player = {
       ...PlayerState.loaded(puzzle),
       cursor: { row: Row.of(0), col: Col.of(0), direction: 'across' as const },
@@ -222,11 +241,12 @@ describe('reduceApp', () => {
     );
 
     const letter = Letter.try('B')!;
+    // Explicit white canvas: the fresh builder state mints an all-black grid.
     const gridWithAnswer = Grid.setCell(
-      state.builder.puzzle.grid,
+      whiteGrid(GridSize.DEFAULT),
       Row.of(0),
       Col.of(0),
-      Cell.setAnswerLetter(Grid.cellAt(state.builder.puzzle.grid, Row.of(0), Col.of(0)), letter),
+      Cell.setAnswerLetter(Cell.white(), letter),
     );
     const buildState = {
       ...state,

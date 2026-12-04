@@ -23,6 +23,8 @@ export function renderToastReason(reason: ToastReason): string {
           return `Missing clue for word ${Number(reason.violation.wordNumber)} ${reason.violation.direction}.`;
         case 'non-head-clue':
           return `Word ${Number(reason.violation.wordNumber)} ${reason.violation.direction} is a non-head chain word with a non-empty clue.`;
+        case 'no-words':
+          return 'The puzzle has no words.';
       }
       break;
     case 'export-displaced-clues':

@@ -16,6 +16,7 @@ import type { Word } from '../../../src/domain/word/Word';
 import { WordDerivation } from '../../../src/domain/word/WordDerivation';
 import { Numbering } from '../../../src/domain/word/Numbering';
 import { SeededRng } from '../../fakes/SeededRng';
+import { whiteGrid } from '../../helpers/whiteGrid';
 
 function makeKey() {
   return PuzzleKey.generate(new SeededRng(42));
@@ -45,7 +46,7 @@ describe('Puzzle', () => {
 
     expect(p.key).toBe(key);
     expect(p.gridSize).toBe(size);
-    expect(p.grid).toEqual(Grid.blank(size));
+    expect(p.grid).toEqual(Grid.black(size));
     const expected = Numbering.assign(p.grid, WordDerivation.derive(p.grid));
     expect(p.words).toStrictEqual(expected);
     expect(p.title).toBe(Title.of(''));
@@ -60,12 +61,11 @@ describe('Puzzle', () => {
   it('isBlank returns false when any answer letter is set', () => {
     const p = Puzzle.blank(GridSize.of(3), makeKey());
     const grid = p.grid;
-    const cell = Grid.cellAt(grid, Row.of(1), Col.of(1));
     const newGrid = Grid.setCell(
       grid,
       Row.of(1),
       Col.of(1),
-      Cell.setAnswerLetter(cell, Letter.try('A')),
+      Cell.setAnswerLetter(Cell.white(), Letter.try('A')),
     );
     const p2 = Puzzle.withGrid(p, newGrid);
 
@@ -100,7 +100,7 @@ describe('Puzzle', () => {
 
   it('withGrid returns a new Puzzle with the replaced grid', () => {
     const p = Puzzle.blank(GridSize.of(3), makeKey());
-    const newGrid = Grid.blank(GridSize.of(4));
+    const newGrid = whiteGrid(GridSize.of(4));
     const p2 = Puzzle.withGrid(p, newGrid);
 
     expect(p2.grid).toBe(newGrid);
@@ -114,7 +114,7 @@ describe('Puzzle', () => {
 
   it('withGrid re-syncs gridSize from g.length when grid differs in size from p.gridSize', () => {
     const p = Puzzle.blank(GridSize.of(3), makeKey());
-    const newGrid = Grid.blank(GridSize.of(5));
+    const newGrid = whiteGrid(GridSize.of(5));
     const p2 = Puzzle.withGrid(p, newGrid);
 
     expect(p2.gridSize).toBe(GridSize.of(5));
@@ -151,7 +151,7 @@ describe('Puzzle', () => {
     const originalTitle = p.title;
     const originalAuthor = p.author;
 
-    const newGrid = Grid.blank(GridSize.of(4));
+    const newGrid = whiteGrid(GridSize.of(4));
     const newWords = [makeWord(0, 0, 'across', '')];
     const newTitle = Title.of('T');
     const newAuthor = Author.of('A');

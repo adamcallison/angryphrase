@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { deriveCluePanelVM } from '../../../../src/ui/bindings/viewmodels/cluePanelVM';
-import { Grid } from '../../../../src/domain/grid/Grid';
 import { GridSize } from '../../../../src/domain/grid/GridSize';
 import { Row } from '../../../../src/domain/grid/Row';
 import { Col } from '../../../../src/domain/grid/Col';
@@ -10,9 +9,10 @@ import { WordLength } from '../../../../src/domain/word/WordLength';
 import type { Word } from '../../../../src/domain/word/Word';
 import type { BuilderSubMode } from '../../../../src/builder/state/state';
 import type { DisplacedClueId } from '../../../../src/domain/builder/DisplacedClueId';
+import { whiteGrid } from '../../../helpers/whiteGrid';
 
 function blankGrid() {
-  return Grid.blank(GridSize.of(3));
+  return whiteGrid(GridSize.of(3));
 }
 
 function across1(): Word {

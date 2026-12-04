@@ -13,13 +13,14 @@ import { WordLength } from '../../../../src/domain/word/WordLength';
 import type { Word } from '../../../../src/domain/word/Word';
 
 import type { AnagramModalState } from '../../../../src/player/state/state';
+import { whiteGrid } from '../../../helpers/whiteGrid';
 
 function grid3x3(): Grid {
-  return Grid.blank(GridSize.of(3));
+  return whiteGrid(GridSize.of(3));
 }
 
 function grid4x4(): Grid {
-  return Grid.blank(GridSize.of(4));
+  return whiteGrid(GridSize.of(4));
 }
 
 function word3Across(): Word {

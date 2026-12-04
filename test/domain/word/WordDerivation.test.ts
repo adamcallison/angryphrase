@@ -6,9 +6,10 @@ import { GridSize } from '../../../src/domain/grid/GridSize';
 import { Row } from '../../../src/domain/grid/Row';
 import { WordKey } from '../../../src/domain/word/WordKey';
 import { WordDerivation } from '../../../src/domain/word/WordDerivation';
+import { whiteGrid } from '../../helpers/whiteGrid';
 
 function blank(size: number): Grid {
-  return Grid.blank(GridSize.of(size));
+  return whiteGrid(GridSize.of(size));
 }
 
 function blackAt(g: Grid, r: number, c: number): Grid {

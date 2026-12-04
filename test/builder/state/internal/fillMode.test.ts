@@ -27,6 +27,7 @@ import { WordDerivation } from '../../../../src/domain/word/WordDerivation';
 import { Numbering } from '../../../../src/domain/word/Numbering';
 import { DisplacedClue } from '../../../../src/domain/builder/DisplacedClue';
 import { brand } from '../../../../src/domain/brand';
+import { whiteGrid } from '../../../helpers/whiteGrid';
 
 const rng = new SeededRng(1);
 
@@ -44,7 +45,9 @@ function makeState(
 ): BuilderState {
   const gridSize = GridSize.of(size);
   const base = BuilderState.blank(gridSize, PuzzleKey.generate(new SeededRng(1)));
-  let grid = base.puzzle.grid;
+  // Explicit white canvas: the fresh-state minter is all-black, but these
+  // fixtures describe grids carved out of a white canvas.
+  let grid = whiteGrid(gridSize);
   for (const [r, c] of blackCells) {
     grid = Grid.setCell(grid, Row.of(r), Col.of(c), Cell.black());
   }

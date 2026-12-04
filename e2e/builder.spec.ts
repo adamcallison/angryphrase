@@ -30,11 +30,22 @@ test('builder: build a complete 3×3 and export it', async ({ page }, testInfo) 
   await gridSize.blur();
   await expect(page.getByRole('gridcell')).toHaveCount(9);
 
-  // Default mode is design: clicking toggles the cell black, clicking again restores it.
-  await cell(page, 1, 1).click();
+  // Default mode is design and the fresh grid is all-black: a click carves a
+  // white cell out of the canvas, a second click restores the black.
   await expect(cell(page, 1, 1)).toHaveAccessibleName(/blocked/);
   await cell(page, 1, 1).click();
   await expect(cell(page, 1, 1)).toHaveAccessibleName(/empty/);
+  await cell(page, 1, 1).click();
+  await expect(cell(page, 1, 1)).toHaveAccessibleName(/blocked/);
+
+  // Fill-mode typing needs white cells in runs, so carve the whole grid white.
+  // The dance above left cell (1,1) black again, so its single loop click is a
+  // third toggle and lands on white like every other cell.
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      await cell(page, r, c).click();
+    }
+  }
 
   await page.getByRole('button', { name: 'Fill', exact: true }).click();
 
@@ -104,6 +115,14 @@ test('builder: autosave survives reload via pagehide flush', async ({ page }) =>
   await gridSize.blur();
   await expect(page.getByRole('gridcell')).toHaveCount(9);
 
+  // The fresh 3×3 is all-black: carve every cell white in design mode so Fill
+  // mode has clickable, typeable runs.
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      await cell(page, r, c).click();
+    }
+  }
+
   await page.getByRole('button', { name: 'Fill', exact: true }).click();
   await cell(page, 0, 0).click();
   await page.keyboard.type('CAT');
@@ -133,6 +152,14 @@ test('builder: export incomplete, re-import over content via confirm modal', asy
   await gridSize.fill('3');
   await gridSize.blur();
   await expect(page.getByRole('gridcell')).toHaveCount(9);
+
+  // The fresh 3×3 is all-black: carve every cell white in design mode so Fill
+  // mode has clickable, typeable runs.
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      await cell(page, r, c).click();
+    }
+  }
 
   await page.getByRole('button', { name: 'Fill', exact: true }).click();
   await cell(page, 0, 0).click();

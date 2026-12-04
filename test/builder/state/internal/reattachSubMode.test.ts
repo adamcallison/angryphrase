@@ -14,13 +14,18 @@ import { Puzzle } from '../../../../src/domain/puzzle/Puzzle';
 import { WordDerivation } from '../../../../src/domain/word/WordDerivation';
 import { Numbering } from '../../../../src/domain/word/Numbering';
 import { WordKey } from '../../../../src/domain/word/WordKey';
+import { whiteGrid } from '../../../helpers/whiteGrid';
 
 const rng = new SeededRng(7);
 
 function blankState(mode: 'design' | 'fill' = 'fill'): BuilderState {
+  const base = BuilderState.blank(GridSize.DEFAULT, PuzzleKey.generate(new SeededRng(1)));
+  // Explicit white canvas: the fresh-state minter is all-black, but these
+  // fixtures exercise word/clue logic that needs white runs.
   return {
-    ...BuilderState.blank(GridSize.DEFAULT, PuzzleKey.generate(new SeededRng(1))),
+    ...base,
     mode,
+    puzzle: Puzzle.withGrid(base.puzzle, whiteGrid(GridSize.DEFAULT)),
   };
 }
 

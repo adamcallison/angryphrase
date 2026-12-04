@@ -19,6 +19,7 @@ import { DisplacedClue } from '../../../src/domain/builder/DisplacedClue';
 import { WordDerivation } from '../../../src/domain/word/WordDerivation';
 import { Numbering } from '../../../src/domain/word/Numbering';
 import { ChainIndex } from '../../../src/domain/chain/ChainIndex';
+import { whiteGrid } from '../../helpers/whiteGrid';
 
 describe('reduceBuilder', () => {
   const rng = new SeededRng(42);
@@ -35,7 +36,9 @@ describe('reduceBuilder', () => {
     cursor: { row: number; col: number; direction: 'across' | 'down' } | null = null,
   ): BuilderState {
     const base = blank();
-    let grid = base.puzzle.grid;
+    // Explicit white canvas: the fresh-state minter is all-black, but this
+    // fixture punches blacks into a white grid.
+    let grid = whiteGrid(GridSize.DEFAULT);
     for (const [r, c] of blackCells) {
       grid = Grid.setCell(grid, Row.of(r), Col.of(c), Cell.black());
     }
@@ -120,7 +123,11 @@ describe('reduceBuilder', () => {
   });
 
   it('toggle-design-cell is delegated to designMode and toggles a white cell to black', () => {
-    const state = blank();
+    const base = blank();
+    const state = {
+      ...base,
+      puzzle: Puzzle.withGrid(base.puzzle, whiteGrid(GridSize.DEFAULT)),
+    };
     const intent: BuilderIntent = { target: 'builder', kind: 'toggle-design-cell', cell: Grid.tryCoord(state.puzzle.grid, 0, 0)! };
 
     const result = reduceBuilder(state, intent, deps);

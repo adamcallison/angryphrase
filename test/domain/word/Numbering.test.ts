@@ -9,10 +9,11 @@ import type { DerivedWord } from '../../../src/domain/word/DerivedWord';
 import type { Word } from '../../../src/domain/word/Word';
 import { WordLength } from '../../../src/domain/word/WordLength';
 import { Numbering } from '../../../src/domain/word/Numbering';
+import { whiteGrid } from '../../helpers/whiteGrid';
 
 describe('Numbering', () => {
   function blank(size: number): Grid {
-    return Grid.blank(GridSize.of(size));
+    return whiteGrid(GridSize.of(size));
   }
 
   function blackAt(g: Grid, r: number, c: number): Grid {

@@ -4,15 +4,16 @@ import type { GridInteractionIntent } from '../../../src/domain/grid/GridInterac
 import { Grid } from '../../../src/domain/grid/Grid';
 import { GridSize } from '../../../src/domain/grid/GridSize';
 import { Letter } from '../../../src/domain/letter/Letter';
+import { whiteGrid } from '../../helpers/whiteGrid';
 
 type TargetedGridIntent = { target: 'builder' | 'player' } & GridInteractionIntent;
 
 describe('gridActions.ts', () => {
-  function fixtureGrid(): ReturnType<typeof Grid.blank> {
-    return Grid.blank(GridSize.of(5));
+  function fixtureGrid(): Grid {
+    return whiteGrid(GridSize.of(5));
   }
 
-  function makeActions(getGrid: () => ReturnType<typeof Grid.blank> | null = fixtureGrid): { actions: GridActions; dispatched: TargetedGridIntent[] } {
+  function makeActions(getGrid: () => Grid | null = fixtureGrid): { actions: GridActions; dispatched: TargetedGridIntent[] } {
     const dispatched: TargetedGridIntent[] = [];
     const actions = createGridActions('builder', getGrid, (intent) => dispatched.push(intent));
     return { actions, dispatched };

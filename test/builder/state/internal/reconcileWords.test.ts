@@ -13,6 +13,7 @@ import type { Direction } from '../../../../src/domain/word/Direction';
 import type { Word } from '../../../../src/domain/word/Word';
 import type { DerivedWord } from '../../../../src/domain/word/DerivedWord';
 import { CellMarker } from '../../../../src/domain/grid/CellMarker';
+import { whiteGrid } from '../../../helpers/whiteGrid';
 
 function k(row: number, col: number, direction: Direction) {
   return { startRow: Row.of(row), startCol: Col.of(col), direction };
@@ -38,7 +39,7 @@ function derivedWord(
 }
 
 function blank(size = GridSize.DEFAULT): Grid {
-  return Grid.blank(size);
+  return whiteGrid(size);
 }
 
 function withBlack(grid: Grid, row: number, col: number): Grid {

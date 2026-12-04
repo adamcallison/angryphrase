@@ -26,6 +26,7 @@ import { WordKey } from '../../../../src/domain/word/WordKey';
 import { WordNumber } from '../../../../src/domain/word/WordNumber';
 import { WordDerivation } from '../../../../src/domain/word/WordDerivation';
 import { Numbering } from '../../../../src/domain/word/Numbering';
+import { whiteGrid } from '../../../helpers/whiteGrid';
 
 // Fixture key reused from test/domain/format/v1.test.ts minimal valid puzzles.
 const VALID_UUID = '00000000-0000-4000-8000-000000000000';
@@ -162,8 +163,12 @@ function withHeadClues(state: BuilderState, clue: string): BuilderState {
 }
 
 function completeState(size: number): BuilderState {
+  // Explicit white canvas: the fresh-state minter is all-black, but this
+  // fixture fills every cell with an answer letter.
+  const base = BuilderState.blank(GridSize.of(size), PuzzleKey.generate(new SeededRng(1)));
+  const onWhite = { ...base, puzzle: Puzzle.withGrid(base.puzzle, whiteGrid(GridSize.of(size))) };
   return withHeadClues(
-    withDerivedWords(fillAllAnswerLetters(BuilderState.blank(GridSize.of(size), PuzzleKey.generate(new SeededRng(1))))),
+    withDerivedWords(fillAllAnswerLetters(onWhite)),
     'Head clue',
   );
 }
@@ -189,6 +194,13 @@ function completeStateWithChain(): BuilderState {
     return w;
   });
   return { ...base, puzzle: Puzzle.withWords(base.puzzle, chained) };
+}
+
+// Explicit white canvas: the fresh-state minter is all-black, but the
+// incomplete-puzzle fixtures need empty white cells to be incomplete.
+function whiteCanvasState(): BuilderState {
+  const base = BuilderState.blank(GridSize.of(2), PuzzleKey.generate(new SeededRng(1)));
+  return { ...base, puzzle: Puzzle.withGrid(base.puzzle, whiteGrid(GridSize.of(2))) };
 }
 
 describe('request-import-puzzle', () => {
@@ -457,7 +469,7 @@ describe('export-complete', () => {
   });
 
   it('rejects incomplete puzzle with one toast per violation', () => {
-    const state = BuilderState.blank(GridSize.of(2), PuzzleKey.generate(new SeededRng(1)));
+    const state = whiteCanvasState();
     const violations = CompletenessCheck.check(state.puzzle);
 
     const result = handleExportComplete(state);
@@ -503,7 +515,7 @@ describe('export-complete', () => {
   });
 
   it('multiple violations emit multiple toast events (no download)', () => {
-    let state = BuilderState.blank(GridSize.of(2), PuzzleKey.generate(new SeededRng(1)));
+    let state = whiteCanvasState();
     state = withDerivedWords(state);
     const violations = CompletenessCheck.check(state.puzzle);
 
@@ -522,6 +534,22 @@ describe('export-complete', () => {
     const incomplete = blankState();
     const failure = handleExportComplete(incomplete);
     expect(failure.state).toBe(incomplete);
+  });
+
+  it('export-complete on a zero-word (all-black) grid emits the no-words violation toast and no download', () => {
+    const state = blankState();
+
+    const result = handleExportComplete(state);
+
+    expect(result.events).toContainEqual({
+      kind: 'toast',
+      toastKind: 'error',
+      reason: {
+        code: 'export-completeness-violation',
+        violation: { kind: 'no-words' },
+      },
+    });
+    expect(result.events.some((e) => e.kind === 'download')).toBe(false);
   });
 
   it('works on a complete puzzle with chains (head words non-empty clue, non-heads empty)', () => {

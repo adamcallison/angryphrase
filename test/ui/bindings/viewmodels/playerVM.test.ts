@@ -25,13 +25,20 @@ import type { Direction } from '../../../../src/domain/word/Direction';
 import type { Word } from '../../../../src/domain/word/Word';
 import type { Cursor } from '../../../../src/domain/grid/Cursor';
 import type { PlayerState, CheckResult, AnagramModalState, ImportReject } from '../../../../src/player/state/state';
+import { whiteGrid } from '../../../helpers/whiteGrid';
 
 function makeKey(): PuzzleKey {
   return PuzzleKey.try('00000000-0000-4000-8000-000000000000')!;
 }
 
 function makeBlankPuzzle(size: number): Puzzle {
-  return Puzzle.blank(GridSize.of(size), makeKey());
+  // Explicit white canvas: the fresh puzzle minter is all-black, but these
+  // fixtures derive view-models over a white grid.
+  const grid = whiteGrid(GridSize.of(size));
+  return Puzzle.withWords(
+    Puzzle.withGrid(Puzzle.blank(GridSize.of(size), makeKey()), grid),
+    Numbering.assign(grid, WordDerivation.derive(grid)),
+  );
 }
 
 function puzzleWithGrid(p: Puzzle, grid: Grid): Puzzle {

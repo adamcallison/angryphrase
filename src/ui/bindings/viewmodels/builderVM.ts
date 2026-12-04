@@ -20,6 +20,7 @@ const VIOLATION_LABELS: Record<CompletenessViolationKind, { singular: string; pl
   'missing-answer-letter': { singular: 'missing answer letter', plural: 'missing answer letters' },
   'missing-clue': { singular: 'missing clue', plural: 'missing clues' },
   'non-head-clue': { singular: 'non-head word with stray clue text', plural: 'non-head words with stray clue text' },
+  'no-words': { singular: 'no words', plural: 'no words' },
 };
 
 function violationSummary(violations: CompletenessViolation[]): Array<{ count: number; label: string }> {
@@ -27,16 +28,22 @@ function violationSummary(violations: CompletenessViolation[]): Array<{ count: n
     'missing-answer-letter': 0,
     'missing-clue': 0,
     'non-head-clue': 0,
+    'no-words': 0,
   };
   for (const v of violations) {
     counts[v.kind]++;
   }
 
   const out: Array<{ count: number; label: string }> = [];
-  const kinds: CompletenessViolationKind[] = ['missing-answer-letter', 'missing-clue', 'non-head-clue'];
+  const kinds: CompletenessViolationKind[] = ['missing-answer-letter', 'missing-clue', 'non-head-clue', 'no-words'];
   for (const kind of kinds) {
     const count = counts[kind];
     if (count === 0) continue;
+    if (kind === 'no-words') {
+      // A single condition, not a tally — render without a numeric prefix.
+      out.push({ count, label: VIOLATION_LABELS[kind].singular });
+      continue;
+    }
     const noun = count === 1 ? VIOLATION_LABELS[kind].singular : VIOLATION_LABELS[kind].plural;
     out.push({ count, label: `${count} ${noun}` });
   }

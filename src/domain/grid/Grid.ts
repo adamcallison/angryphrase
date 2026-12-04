@@ -12,17 +12,17 @@ function outOfBoundsMessage(g: Grid, row: Row, col: Col): string {
 }
 
 export const Grid: {
-  blank(size: GridSize): Grid;
+  black(size: GridSize): Grid;
   cellAt(g: Grid, row: Row, col: Col): Cell;
   setCell(g: Grid, row: Row, col: Col, c: Cell): Grid;
   updateCells(g: Grid, updates: ReadonlyArray<{ row: Row; col: Col; cell: Cell }>): Grid;
   withinBounds(g: Grid, row: Row, col: Col): boolean;
   tryCoord(g: Grid, r: number, c: number): CellCoord | null;
 } = {
-  blank(size: GridSize): Grid {
+  black(size: GridSize): Grid {
     const n = Number(size);
     return Array.from({ length: n }, () =>
-      Array.from({ length: n }, () => Cell.white())
+      Array.from({ length: n }, () => Cell.black())
     );
   },
 

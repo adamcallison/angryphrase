@@ -58,7 +58,7 @@ export function handleChangeGridSize(
     return Result.ok(state);
   }
 
-  const newGrid = Grid.blank(intent.size);
+  const newGrid = Grid.black(intent.size);
   const newWords = Numbering.assign(newGrid, WordDerivation.derive(newGrid));
   const newPuzzle = Puzzle.withWords(Puzzle.withGrid(state.puzzle, newGrid), newWords);
 

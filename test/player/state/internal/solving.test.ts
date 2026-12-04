@@ -26,6 +26,7 @@ import { SeededRng } from '../../../fakes/SeededRng';
 import type { Direction } from '../../../../src/domain/word/Direction';
 import { WordKey } from '../../../../src/domain/word/WordKey';
 import { brand } from '../../../../src/domain/brand';
+import { whiteGrid } from '../../../helpers/whiteGrid';
 
 type SolvingPlayerState = Extract<PlayerState, { phase: 'solving' }>;
 
@@ -38,8 +39,8 @@ function assertSolving(state: PlayerState): SolvingPlayerState {
   return state;
 }
 
-function makeGrid(size: number, blackCells: [number, number][]): ReturnType<typeof Grid.blank> {
-  let grid = Grid.blank(GridSize.of(size));
+function makeGrid(size: number, blackCells: [number, number][]): Grid {
+  let grid = whiteGrid(GridSize.of(size));
   for (const [r, c] of blackCells) {
     grid = Grid.setCell(grid, Row.of(r), Col.of(c), Cell.black());
   }
@@ -156,7 +157,7 @@ function findWordKey(
 describe('handleSelectCell', () => {
   it('select-cell: no-op when phase is import', () => {
     const state = importState();
-    const intent: PlayerIntent = { kind: 'select-cell', target: 'player', cell: cell(Grid.blank(GridSize.of(5)), 0, 0) };
+    const intent: PlayerIntent = { kind: 'select-cell', target: 'player', cell: cell(whiteGrid(GridSize.of(5)), 0, 0) };
 
     const result = handleSelectCell(state, intent);
 

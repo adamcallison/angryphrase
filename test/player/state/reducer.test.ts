@@ -14,13 +14,24 @@ import { Cell } from '../../../src/domain/grid/Cell';
 import { WordDerivation } from '../../../src/domain/word/WordDerivation';
 import { Numbering } from '../../../src/domain/word/Numbering';
 import { Anagram } from '../../../src/domain/anagram/Anagram';
+import { whiteGrid } from '../../helpers/whiteGrid';
 
 const rng = new SeededRng(42);
 const clock = new FakeClock(1000);
 const deps = { rng, now: clock.now.bind(clock) };
 
 function solvingState() {
-  return PlayerState.loaded(Puzzle.blank(GridSize.DEFAULT, PuzzleKey.generate(new SeededRng(1))));
+  return PlayerState.loaded(whitePuzzle(GridSize.DEFAULT, PuzzleKey.generate(new SeededRng(1))));
+}
+
+// Explicit white canvas: the fresh puzzle minter is all-black, but the solving
+// fixtures exercise letter/cursor behaviour on white runs.
+function whitePuzzle(size: GridSize, key: PuzzleKey): Puzzle {
+  const grid = whiteGrid(size);
+  return Puzzle.withWords(
+    Puzzle.withGrid(Puzzle.blank(size, key), grid),
+    Numbering.assign(grid, WordDerivation.derive(grid)),
+  );
 }
 
 function importState() {
@@ -81,9 +92,8 @@ describe('reducePlayer', () => {
   });
 
   it('clear-errors is delegated: clears incorrect cells playerLetter and clears checkResult', () => {
-    const puzzle = Puzzle.blank(GridSize.of(2), PuzzleKey.generate(new SeededRng(1)));
-    const words = Numbering.assign(puzzle.grid, WordDerivation.derive(puzzle.grid));
-    let state = PlayerState.loaded(Puzzle.withWords(puzzle, words));
+    const puzzle = whitePuzzle(GridSize.of(2), PuzzleKey.generate(new SeededRng(1)));
+    let state = PlayerState.loaded(puzzle);
     if (state.phase !== 'solving') throw new Error('expected solving');
 
     let grid = state.puzzle.grid;
@@ -129,9 +139,8 @@ describe('reducePlayer', () => {
   });
 
   it('check is delegated: solving phase computes CheckResult', () => {
-    const puzzle = Puzzle.blank(GridSize.of(2), PuzzleKey.generate(new SeededRng(1)));
-    const words = Numbering.assign(puzzle.grid, WordDerivation.derive(puzzle.grid));
-    let state = PlayerState.loaded(Puzzle.withWords(puzzle, words));
+    const puzzle = whitePuzzle(GridSize.of(2), PuzzleKey.generate(new SeededRng(1)));
+    let state = PlayerState.loaded(puzzle);
     if (state.phase !== 'solving') throw new Error('expected solving');
 
     let grid = state.puzzle.grid;
@@ -544,7 +553,8 @@ describe('reducePlayer', () => {
   describe('anagram delegate', () => {
     function solvingStateWith5x5Words() {
       const puzzle = Puzzle.blank(GridSize.of(5), PuzzleKey.generate(new SeededRng(1)));
-      let grid = puzzle.grid;
+      // Explicit white canvas: the fresh puzzle minter is all-black.
+      let grid = whiteGrid(GridSize.of(5));
       grid = Grid.setCell(grid, Row.of(0), Col.of(3), Cell.black());
       grid = Grid.setCell(grid, Row.of(0), Col.of(4), Cell.black());
       const words = Numbering.assign(grid, WordDerivation.derive(grid));
@@ -687,9 +697,8 @@ describe('reducePlayer', () => {
 
   describe('cursor-navigation delegate', () => {
     function solvingStateWithWords() {
-      const puzzle = Puzzle.blank(GridSize.of(2), PuzzleKey.generate(new SeededRng(1)));
-      const words = Numbering.assign(puzzle.grid, WordDerivation.derive(puzzle.grid));
-      return PlayerState.loaded(Puzzle.withWords(puzzle, words));
+      const puzzle = whitePuzzle(GridSize.of(2), PuzzleKey.generate(new SeededRng(1)));
+      return PlayerState.loaded(puzzle);
     }
 
     it('select-cell is delegated: solving-phase cursor navigation', () => {

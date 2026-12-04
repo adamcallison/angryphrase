@@ -19,6 +19,7 @@ import { WordDerivation } from '../../../src/domain/word/WordDerivation';
 import { Numbering } from '../../../src/domain/word/Numbering';
 import { serializeComplete } from '../../../src/domain/format/v1Json';
 import type { Puzzle as PuzzleType } from '../../../src/domain/puzzle/Puzzle';
+import { whiteGrid } from '../../helpers/whiteGrid';
 
 function makeRng(seed: number): SeededRng {
   return new SeededRng(seed);
@@ -49,7 +50,21 @@ function makeCompletePuzzle(seed: number, size: number): PuzzleType {
 function makeBlankAppState(seed: number): AppStateType {
   const rng = makeRng(seed);
   const key = PuzzleKey.generate(rng);
-  return AppState.blank(GridSize.of(15), key);
+  // Explicit white canvas: the fresh builder state mints an all-black grid,
+  // but these store tests manufacture non-blank state by typing into white
+  // cells.
+  const blank = AppState.blank(GridSize.of(15), key);
+  const grid = whiteGrid(GridSize.of(15));
+  return {
+    ...blank,
+    builder: {
+      ...blank.builder,
+      puzzle: Puzzle.withWords(
+        Puzzle.withGrid(blank.builder.puzzle, grid),
+        Numbering.assign(grid, WordDerivation.derive(grid)),
+      ),
+    },
+  };
 }
 
 describe('appStore.svelte.ts', () => {

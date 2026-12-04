@@ -390,6 +390,22 @@ describe('parsePuzzle', () => {
     );
   });
 
+  it('rejects complete file whose words array is empty', () => {
+    const data = makeValidComplete();
+    data.grid = [
+      [makeCell(true), makeCell(true)],
+      [makeCell(true), makeCell(true)],
+    ];
+    data.words = [];
+    const result = parsePuzzle(JSON.stringify(data));
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failures.map((f) => f.message)).toStrictEqual([
+      'A complete puzzle must contain at least one word.',
+    ]);
+  });
+
   it('incomplete file accepts empty clues on heads and non-heads', () => {
     const data = makeValidIncomplete();
     data.gridSize = 5;

@@ -184,7 +184,7 @@ describe('persistenceScheduler.ts', () => {
           state.puzzle.grid,
           Row.of(0),
           Col.of(1),
-          Cell.setPlayerLetter(state.puzzle.grid[0]![1]!, Letter.try('B')!),
+          Cell.setPlayerLetter(Cell.white(), Letter.try('B')!),
         ),
       );
       const stateWithLetter = { ...state, puzzle };

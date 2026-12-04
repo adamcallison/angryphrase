@@ -9,10 +9,11 @@ import { Row } from '../../../src/domain/grid/Row';
 import type { WordRun } from '../../../src/domain/grid/WordTopology';
 import { WordTopology } from '../../../src/domain/grid/WordTopology';
 import type { Direction } from '../../../src/domain/word/Direction';
+import { whiteGrid } from '../../helpers/whiteGrid';
 
 describe('WordTopology', () => {
   function blankGrid(size: number): Grid {
-    return Grid.blank(GridSize.of(size));
+    return whiteGrid(GridSize.of(size));
   }
 
   function setCell(g: Grid, row: number, col: number, cell: CellType): Grid {

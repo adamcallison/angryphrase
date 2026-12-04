@@ -13,6 +13,7 @@ import { WordNumber } from '../../../src/domain/word/WordNumber';
 import type { Word } from '../../../src/domain/word/Word';
 import type { WordKey } from '../../../src/domain/word/WordKey';
 import type { Direction as DirectionType } from '../../../src/domain/word/Direction';
+import { whiteGrid } from '../../helpers/whiteGrid';
 
 function makeWord(
   row: number,
@@ -51,7 +52,7 @@ describe('ChainMarker', () => {
     ];
 
     for (const { direction, axis, sep } of cases) {
-      const grid = Grid.blank(GridSize.of(5));
+      const grid = whiteGrid(GridSize.of(5));
       const word = makeWord(1, 1, direction, 3);
       const end = WordGeometry.lastCell(word);
       let marked = CellMarker.write(CellMarker.EMPTY, 'right', 'none');
@@ -66,7 +67,7 @@ describe('ChainMarker', () => {
   it('boundarySeparatorAt returns null when the end cell is black', () => {
     const across = makeWord(0, 1, 'across', 2);
     const down = makeWord(1, 0, 'down', 2);
-    let grid = Grid.blank(GridSize.of(3));
+    let grid = whiteGrid(GridSize.of(3));
     grid = Grid.setCell(grid, Row.of(0), Col.of(2), Cell.black());
     grid = Grid.setCell(grid, Row.of(2), Col.of(0), Cell.black());
 
@@ -77,7 +78,7 @@ describe('ChainMarker', () => {
   it('boundarySeparatorAt returns null when the end cell is out of bounds', () => {
     const across = makeWord(0, 0, 'across', 3);
     const down = makeWord(0, 0, 'down', 3);
-    const grid = Grid.blank(GridSize.of(2));
+    const grid = whiteGrid(GridSize.of(2));
 
     expect(ChainMarker.boundarySeparatorAt(grid, across)).toBeNull();
     expect(ChainMarker.boundarySeparatorAt(grid, down)).toBeNull();
@@ -87,7 +88,7 @@ describe('ChainMarker', () => {
     const across = makeWord(0, 0, 'across', 3);
     const down = makeWord(0, 0, 'down', 3);
 
-    let acrossGrid = Grid.blank(GridSize.of(4));
+    let acrossGrid = whiteGrid(GridSize.of(4));
     acrossGrid = setCellMarker(
       acrossGrid,
       0,
@@ -99,7 +100,7 @@ describe('ChainMarker', () => {
       CellMarker.write(CellMarker.write(CellMarker.EMPTY, 'right', 'space'), 'bottom', 'hyphen'),
     );
 
-    let downGrid = Grid.blank(GridSize.of(4));
+    let downGrid = whiteGrid(GridSize.of(4));
     downGrid = setCellMarker(
       downGrid,
       2,
@@ -114,7 +115,7 @@ describe('ChainMarker', () => {
 
   it('writeBoundarySeparator is a no-op on a black end cell', () => {
     const word = makeWord(0, 1, 'across', 2);
-    let grid = Grid.blank(GridSize.of(3));
+    let grid = whiteGrid(GridSize.of(3));
     grid = Grid.setCell(grid, Row.of(0), Col.of(2), Cell.black());
     const before = grid;
 
@@ -126,7 +127,7 @@ describe('ChainMarker', () => {
 
   it('writeBoundarySeparator is a no-op when out of bounds', () => {
     const word = makeWord(0, 0, 'across', 3);
-    const grid = Grid.blank(GridSize.of(2));
+    const grid = whiteGrid(GridSize.of(2));
     const before = grid;
 
     const after = ChainMarker.writeBoundarySeparator(grid, word, 'space');
@@ -137,7 +138,7 @@ describe('ChainMarker', () => {
   it('materializeDefaultBoundary writes space when the pair is empty', () => {
     const across = makeWord(0, 0, 'across', 2);
     const down = makeWord(0, 0, 'down', 2);
-    const grid = Grid.blank(GridSize.of(3));
+    const grid = whiteGrid(GridSize.of(3));
 
     const acrossWritten = ChainMarker.materializeDefaultBoundary(grid, across);
     expect(CellMarker.read(Grid.cellAt(acrossWritten, Row.of(0), Col.of(1)).marker, 'right')).toBe('space');
@@ -153,7 +154,7 @@ describe('ChainMarker', () => {
     const down = makeWord(0, 0, 'down', 2);
 
     for (const sep of ['space', 'hyphen'] as const) {
-      let acrossGrid = Grid.blank(GridSize.of(3));
+      let acrossGrid = whiteGrid(GridSize.of(3));
       acrossGrid = setCellMarker(
         acrossGrid,
         0,
@@ -163,7 +164,7 @@ describe('ChainMarker', () => {
       const acrossWritten = ChainMarker.materializeDefaultBoundary(acrossGrid, across);
       expect(CellMarker.read(Grid.cellAt(acrossWritten, Row.of(0), Col.of(1)).marker, 'right')).toBe(sep);
 
-      let downGrid = Grid.blank(GridSize.of(3));
+      let downGrid = whiteGrid(GridSize.of(3));
       downGrid = setCellMarker(
         downGrid,
         1,
@@ -177,7 +178,7 @@ describe('ChainMarker', () => {
 
   it('materializeDefaultBoundary writes space over none when the pair is empty', () => {
     const across = makeWord(0, 0, 'across', 2);
-    const grid = Grid.blank(GridSize.of(3));
+    const grid = whiteGrid(GridSize.of(3));
 
     const written = ChainMarker.materializeDefaultBoundary(grid, across);
 
@@ -186,7 +187,7 @@ describe('ChainMarker', () => {
 
   it('materializeDefaultBoundary is a no-op on a black end cell', () => {
     const word = makeWord(0, 1, 'across', 2);
-    let grid = Grid.blank(GridSize.of(3));
+    let grid = whiteGrid(GridSize.of(3));
     grid = Grid.setCell(grid, Row.of(0), Col.of(2), Cell.black());
     const before = grid;
 
@@ -198,7 +199,7 @@ describe('ChainMarker', () => {
 
   it('materializeDefaultBoundary is a no-op when out of bounds', () => {
     const word = makeWord(0, 0, 'across', 3);
-    const grid = Grid.blank(GridSize.of(2));
+    const grid = whiteGrid(GridSize.of(2));
     const before = grid;
 
     const after = ChainMarker.materializeDefaultBoundary(grid, word);
@@ -208,7 +209,7 @@ describe('ChainMarker', () => {
 
   it('does not mutate the input grid', () => {
     const word = makeWord(0, 0, 'across', 2);
-    const grid = Grid.blank(GridSize.of(3));
+    const grid = whiteGrid(GridSize.of(3));
     const snapshot = structuredClone(grid);
 
     ChainMarker.writeBoundarySeparator(grid, word, 'hyphen');

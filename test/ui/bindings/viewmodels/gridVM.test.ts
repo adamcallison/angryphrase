@@ -12,9 +12,10 @@ import { WordNumber } from '../../../../src/domain/word/WordNumber';
 import { WordLength } from '../../../../src/domain/word/WordLength';
 import type { Word } from '../../../../src/domain/word/Word';
 import type { Cursor } from '../../../../src/domain/grid/Cursor';
+import { whiteGrid } from '../../../helpers/whiteGrid';
 
 function black2x2Grid(): Grid {
-  const grid = Grid.blank(GridSize.of(2));
+  const grid = whiteGrid(GridSize.of(2));
   return Grid.setCell(
     Grid.setCell(
       Grid.setCell(
@@ -68,7 +69,7 @@ describe('deriveGridVM', () => {
   });
 
   it('deriveGridVM: blank 2x2 grid (all white) → all cells white, no numbers, no separators, selectable per WordTopology.isSelectable', () => {
-    const grid = Grid.blank(GridSize.of(2));
+    const grid = whiteGrid(GridSize.of(2));
     const vm = deriveGridVM({ grid, cursor: null, words: [], whichLetter: 'answer', selectedWordCells: new Set(), typingFocusSeq: 0 });
     expect(vm.cells).toHaveLength(2);
     for (let r = 0; r < 2; r++) {
@@ -87,7 +88,7 @@ describe('deriveGridVM', () => {
   });
 
   it('deriveGridVM: whichLetter=answer pulls answerLetter; whichLetter=player pulls playerLetter', () => {
-    const grid = Grid.blank(GridSize.of(2));
+    const grid = whiteGrid(GridSize.of(2));
     const cell = Grid.cellAt(grid, Row.of(0), Col.of(0));
     const answerLetter = Letter.try('A');
     const playerLetter = Letter.try('Z');
@@ -104,7 +105,7 @@ describe('deriveGridVM', () => {
   });
 
   it('deriveGridVM: word-start cell receives WordNumber; cells not at a word start get null', () => {
-    const grid = Grid.blank(GridSize.of(3));
+    const grid = whiteGrid(GridSize.of(3));
     const words: Word[] = [wordAt0(), downWordAt0()];
     const vm = deriveGridVM({ grid, cursor: null, words, whichLetter: 'answer', selectedWordCells: new Set(), typingFocusSeq: 0 });
     expect(vm.cells[0]![0]!.number).toBe(1);
@@ -114,7 +115,7 @@ describe('deriveGridVM', () => {
   });
 
   it('deriveGridVM: cursor cell → hilite=selected', () => {
-    const grid = Grid.blank(GridSize.of(2));
+    const grid = whiteGrid(GridSize.of(2));
     const cursor: Cursor = { row: Row.of(0), col: Col.of(1), direction: 'across' };
     const vm = deriveGridVM({ grid, cursor, words: [], whichLetter: 'answer', selectedWordCells: new Set(), typingFocusSeq: 0 });
     expect(vm.cells[0]![1]!.hilite).toBe('selected');
@@ -124,7 +125,7 @@ describe('deriveGridVM', () => {
   });
 
   it('deriveGridVM: selectedWordCells (excluding cursor cell) → hilite=in-word', () => {
-    const grid = Grid.blank(GridSize.of(2));
+    const grid = whiteGrid(GridSize.of(2));
     const cursor: Cursor = { row: Row.of(0), col: Col.of(0), direction: 'across' };
     const selectedWordCells = new Set(['0,1']);
     const vm = deriveGridVM({ grid, cursor, words: [], whichLetter: 'answer', selectedWordCells, typingFocusSeq: 0 });
@@ -135,7 +136,7 @@ describe('deriveGridVM', () => {
   });
 
   it('deriveGridVM: cursor null, no selectedWordCells, no checkResult → all hilites none (Builder clean state)', () => {
-    const grid = Grid.blank(GridSize.of(2));
+    const grid = whiteGrid(GridSize.of(2));
     const vm = deriveGridVM({ grid, cursor: null, words: [], whichLetter: 'answer', selectedWordCells: new Set(), typingFocusSeq: 0 });
     for (let r = 0; r < 2; r++) {
       for (let c = 0; c < 2; c++) {
@@ -145,7 +146,7 @@ describe('deriveGridVM', () => {
   });
 
   it('deriveGridVM: cells beyond selectedWordCells are hilite=none', () => {
-    const grid = Grid.blank(GridSize.of(3));
+    const grid = whiteGrid(GridSize.of(3));
     const selectedWordCells = new Set(['0,0']);
     const vm = deriveGridVM({ grid, cursor: null, words: [], whichLetter: 'player', selectedWordCells, typingFocusSeq: 0 });
     expect(vm.cells[0]![0]!.hilite).toBe('in-word');
@@ -153,7 +154,7 @@ describe('deriveGridVM', () => {
   });
 
   it('deriveGridVM: separatorRight reflects marker.right', () => {
-    const grid = Grid.blank(GridSize.of(2));
+    const grid = whiteGrid(GridSize.of(2));
     const cell = Grid.cellAt(grid, Row.of(0), Col.of(0));
     const markedSpace = Cell.setMarker(cell, CellMarker.write(cell.marker, 'right', 'space'));
     const gSpace = Grid.setCell(grid, Row.of(0), Col.of(0), markedSpace);
@@ -167,7 +168,7 @@ describe('deriveGridVM', () => {
   });
 
   it('deriveGridVM: separatorBottom reflects marker.bottom', () => {
-    const grid = Grid.blank(GridSize.of(2));
+    const grid = whiteGrid(GridSize.of(2));
     const cell = Grid.cellAt(grid, Row.of(0), Col.of(0));
     const markedSpace = Cell.setMarker(cell, CellMarker.write(cell.marker, 'bottom', 'space'));
     const gSpace = Grid.setCell(grid, Row.of(0), Col.of(0), markedSpace);
@@ -181,7 +182,7 @@ describe('deriveGridVM', () => {
   });
 
   it('deriveGridVM: GridVM.size === grid.length; cells.length === size; cells[0].length === size (row-major)', () => {
-    const grid = Grid.blank(GridSize.of(3));
+    const grid = whiteGrid(GridSize.of(3));
     const vm = deriveGridVM({ grid, cursor: null, words: [], whichLetter: 'answer', selectedWordCells: new Set(), typingFocusSeq: 0 });
     expect(vm.size).toBe(grid.length);
     expect(vm.cells.length).toBe(grid.length);
@@ -191,7 +192,7 @@ describe('deriveGridVM', () => {
   });
 
   it('deriveGridVM: typingFocusSeq passed through unchanged', () => {
-    const grid = Grid.blank(GridSize.of(2));
+    const grid = whiteGrid(GridSize.of(2));
     const vm0 = deriveGridVM({ grid, cursor: null, words: [], whichLetter: 'answer', selectedWordCells: new Set(), typingFocusSeq: 0 });
     expect(vm0.typingFocusSeq).toBe(0);
 
@@ -200,7 +201,7 @@ describe('deriveGridVM', () => {
   });
 
   it('deriveGridVM: selectable matches WordTopology.isSelectable for white cells', () => {
-    const grid = Grid.blank(GridSize.of(3));
+    const grid = whiteGrid(GridSize.of(3));
     const g = Grid.setCell(grid, Row.of(1), Col.of(1), Cell.black());
     const vm = deriveGridVM({ grid: g, cursor: null, words: [], whichLetter: 'answer', selectedWordCells: new Set(), typingFocusSeq: 0 });
     for (let r = 0; r < 3; r++) {
@@ -212,7 +213,7 @@ describe('deriveGridVM', () => {
   });
 
   it('deriveGridVM: selectable matches WordTopology.isSelectable for every cell', () => {
-    const grid = Grid.blank(GridSize.of(3));
+    const grid = whiteGrid(GridSize.of(3));
     const g = Grid.setCell(grid, Row.of(1), Col.of(1), Cell.black());
     const vm = deriveGridVM({ grid: g, cursor: null, words: [], whichLetter: 'answer', selectedWordCells: new Set(), typingFocusSeq: 0 });
     for (let r = 0; r < 3; r++) {
@@ -223,7 +224,7 @@ describe('deriveGridVM', () => {
   });
 
   it('deriveGridVM: white cell with letter → label "Row R, column C, letter X"', () => {
-    const grid = Grid.blank(GridSize.of(2));
+    const grid = whiteGrid(GridSize.of(2));
     const cell = Grid.cellAt(grid, Row.of(0), Col.of(0));
     const answerLetter = Letter.try('C');
     expect(answerLetter).not.toBeNull();
@@ -233,7 +234,7 @@ describe('deriveGridVM', () => {
   });
 
   it('deriveGridVM: white empty cell → label content clause "empty"', () => {
-    const grid = Grid.blank(GridSize.of(2));
+    const grid = whiteGrid(GridSize.of(2));
     const vm = deriveGridVM({ grid, cursor: null, words: [], whichLetter: 'answer', selectedWordCells: new Set(), typingFocusSeq: 0 });
     expect(vm.cells[0]![0]!.label).toBe('Row 1, column 1, empty');
   });
@@ -246,7 +247,7 @@ describe('deriveGridVM', () => {
   });
 
   it('deriveGridVM: cursor cell → label ends ", selected"; non-cursor cells do not contain "selected"', () => {
-    const grid = Grid.blank(GridSize.of(2));
+    const grid = whiteGrid(GridSize.of(2));
     const cursor: Cursor = { row: Row.of(0), col: Col.of(1), direction: 'across' };
     const vm = deriveGridVM({ grid, cursor, words: [], whichLetter: 'answer', selectedWordCells: new Set(), typingFocusSeq: 0 });
     expect(vm.cells[0]![1]!.label.endsWith(', selected')).toBe(true);
@@ -257,7 +258,7 @@ describe('deriveGridVM', () => {
   });
 
   it('deriveGridVM: word-start cell → label contains ", word N start"', () => {
-    const grid = Grid.blank(GridSize.of(3));
+    const grid = whiteGrid(GridSize.of(3));
     const words: Word[] = [wordAt0()];
     const vm = deriveGridVM({ grid, cursor: null, words, whichLetter: 'answer', selectedWordCells: new Set(), typingFocusSeq: 0 });
     expect(vm.cells[0]![0]!.label.includes(', word 1 start')).toBe(true);
@@ -267,7 +268,7 @@ describe('deriveGridVM', () => {
   });
 
   it('deriveGridVM: separatorRight space → ", space after"; hyphen → ", hyphen after"; separatorBottom space → ", space below"; hyphen → ", hyphen below"', () => {
-    const grid = Grid.blank(GridSize.of(2));
+    const grid = whiteGrid(GridSize.of(2));
     const cell = Grid.cellAt(grid, Row.of(0), Col.of(0));
 
     const gRightSpace = Grid.setCell(grid, Row.of(0), Col.of(0), Cell.setMarker(cell, CellMarker.write(cell.marker, 'right', 'space')));
@@ -288,20 +289,20 @@ describe('deriveGridVM', () => {
   });
 
   it('deriveGridVM: cursor null → cursorAnnouncement is empty string', () => {
-    const grid = Grid.blank(GridSize.of(2));
+    const grid = whiteGrid(GridSize.of(2));
     const vm = deriveGridVM({ grid, cursor: null, words: [], whichLetter: 'answer', selectedWordCells: new Set(), typingFocusSeq: 0 });
     expect(vm.cursorAnnouncement).toBe('');
   });
 
   it('deriveGridVM: cursor on empty cell → "row R, column C, empty"', () => {
-    const grid = Grid.blank(GridSize.of(2));
+    const grid = whiteGrid(GridSize.of(2));
     const cursor: Cursor = { row: Row.of(1), col: Col.of(0), direction: 'across' };
     const vm = deriveGridVM({ grid, cursor, words: [], whichLetter: 'answer', selectedWordCells: new Set(), typingFocusSeq: 0 });
     expect(vm.cursorAnnouncement).toBe('row 2, column 1, empty');
   });
 
   it('deriveGridVM: cursor on letter cell → "row R, column C, letter X"', () => {
-    const grid = Grid.blank(GridSize.of(2));
+    const grid = whiteGrid(GridSize.of(2));
     const cell = Grid.cellAt(grid, Row.of(1), Col.of(1));
     const answerLetter = Letter.try('C');
     expect(answerLetter).not.toBeNull();
@@ -319,7 +320,7 @@ describe('deriveGridVM', () => {
   });
 
   it('deriveGridVM: cursorAnnouncement contains no "selected"/word/separator clauses regardless of cursor cell features', () => {
-    const grid = Grid.blank(GridSize.of(3));
+    const grid = whiteGrid(GridSize.of(3));
     let cell = Grid.cellAt(grid, Row.of(0), Col.of(0));
     cell = Cell.setMarker(cell, CellMarker.write(cell.marker, 'right', 'space'));
     cell = Cell.setMarker(cell, CellMarker.write(cell.marker, 'bottom', 'hyphen'));

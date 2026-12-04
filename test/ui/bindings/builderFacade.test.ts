@@ -20,6 +20,7 @@ import { Title } from '../../../src/domain/puzzle/Title';
 import { Author } from '../../../src/domain/puzzle/Author';
 import { serializeComplete } from '../../../src/domain/format/v1Json';
 import { createBuilderFacade, type BuilderFacade } from '../../../src/ui/bindings/builderFacade';
+import { whiteGrid } from '../../helpers/whiteGrid';
 
 function makeCompletePuzzle(seed: number, size: number): Puzzle {
   const rng = makeRng(seed);
@@ -51,7 +52,20 @@ function makeRng(seed: number): SeededRng {
 function makeBlankAppState(seed: number): AppStateType {
   const rng = makeRng(seed);
   const key = PuzzleKey.generate(rng);
-  return AppState.blank(GridSize.of(15), key);
+  // Explicit white canvas: the fresh builder state mints an all-black grid,
+  // but these facade tests exercise cell interaction on a white canvas.
+  const blank = AppState.blank(GridSize.of(15), key);
+  const grid = whiteGrid(GridSize.of(15));
+  return {
+    ...blank,
+    builder: {
+      ...blank.builder,
+      puzzle: Puzzle.withWords(
+        Puzzle.withGrid(blank.builder.puzzle, grid),
+        Numbering.assign(grid, WordDerivation.derive(grid)),
+      ),
+    },
+  };
 }
 
 describe('builderFacade.ts', () => {
@@ -136,6 +150,11 @@ describe('builderFacade.ts', () => {
 
   it('builderFacade: dispatchBuilder then builderShellVM() reflects the new state ladder', () => {
     builderFacade.dispatch({ target: 'builder', kind: 'change-grid-size', size: GridSize.of(12) });
+    // The resized canvas mints all-black; carve a white run in design mode
+    // before switching to fill.
+    const resized = store.getBuilder();
+    builderFacade.dispatch({ target: 'builder', kind: 'toggle-design-cell', cell: Grid.tryCoord(resized.puzzle.grid, 0, 0)! });
+    builderFacade.dispatch({ target: 'builder', kind: 'toggle-design-cell', cell: Grid.tryCoord(resized.puzzle.grid, 0, 1)! });
     builderFacade.dispatch({ target: 'builder', kind: 'switch-to-fill' });
     const builder = store.getBuilder();
     builderFacade.dispatch({ target: 'builder', kind: 'select-cell', cell: Grid.tryCoord(builder.puzzle.grid, 0, 0)! });
@@ -159,11 +178,21 @@ describe('builderFacade.ts', () => {
     });
 
     it('builderFacade: clickCell toggles the design cell in design mode', () => {
-      expect(store.getBuilder().puzzle.grid[0]![0]!.black).toBe(false);
+      // True fresh boot state: the builder canvas mints all-black, and the
+      // first design-mode click carves a white cell.
+      const freshStore = createAppStore(
+        AppState.blank(GridSize.of(15), PuzzleKey.generate(makeRng(7))),
+        { rng: makeRng(8), now: () => fakeClock.now() },
+        makePorts(),
+      );
+      const freshFacade = createBuilderFacade(freshStore);
+      freshStore.dispatch({ kind: 'navigate', route: 'build' });
 
-      builderFacade.actions.grid.clickCell(0, 0);
+      expect(freshStore.getBuilder().puzzle.grid[0]![0]!.black).toBe(true);
 
-      expect(store.getBuilder().puzzle.grid[0]![0]!.black).toBe(true);
+      freshFacade.actions.grid.clickCell(0, 0);
+
+      expect(freshStore.getBuilder().puzzle.grid[0]![0]!.black).toBe(false);
     });
 
     it('builderFacade: clickCell selects the cell in fill mode', () => {

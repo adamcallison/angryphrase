@@ -23,11 +23,12 @@ import { WordKey } from '../../../../src/domain/word/WordKey';
 import { Anagram } from '../../../../src/domain/anagram/Anagram';
 import { SeededRng } from '../../../fakes/SeededRng';
 import type { Direction } from '../../../../src/domain/word/Direction';
+import { whiteGrid } from '../../../helpers/whiteGrid';
 
 type SolvingPlayerState = Extract<PlayerStateType, { phase: 'solving' }>;
 
-function makeGrid(size: number, blackCells: [number, number][]): ReturnType<typeof Grid.blank> {
-  let grid = Grid.blank(GridSize.of(size));
+function makeGrid(size: number, blackCells: [number, number][]): Grid {
+  let grid = whiteGrid(GridSize.of(size));
   for (const [r, c] of blackCells) {
     grid = Grid.setCell(grid, Row.of(r), Col.of(c), Cell.black());
   }

@@ -501,6 +501,11 @@ function validateClues(words: Word[], fileType: PuzzleFileType, failures: ParseF
           message: `Word ${Number(v.wordNumber)} ${v.direction} is a non-head chain word with a non-empty clue (not allowed in complete files).`,
         });
         break;
+      case 'no-words':
+        failures.push({
+          message: 'A complete puzzle must contain at least one word.',
+        });
+        break;
     }
   }
 

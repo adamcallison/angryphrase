@@ -10,8 +10,12 @@ import { FakeClock } from '../../fakes/FakeClock';
 import { Grid } from '../../../src/domain/grid/Grid';
 import { GridSize } from '../../../src/domain/grid/GridSize';
 import { PuzzleKey } from '../../../src/domain/puzzle/PuzzleKey';
+import { Puzzle } from '../../../src/domain/puzzle/Puzzle';
+import { WordDerivation } from '../../../src/domain/word/WordDerivation';
+import { Numbering } from '../../../src/domain/word/Numbering';
 import { Letter } from '../../../src/domain/letter/Letter';
 import type { ModalRequest } from '../../../src/domain/notifications/Event';
+import { whiteGrid } from '../../helpers/whiteGrid';
 
 function makeRng(seed: number): SeededRng {
   return new SeededRng(seed);
@@ -20,7 +24,21 @@ function makeRng(seed: number): SeededRng {
 function makeBlankAppState(seed: number): AppStateType {
   const rng = makeRng(seed);
   const key = PuzzleKey.generate(rng);
-  return AppState.blank(GridSize.of(15), key);
+  // Explicit white canvas: the fresh builder state mints an all-black grid,
+  // but these modal tests manufacture non-blank state by typing into white
+  // cells.
+  const blank = AppState.blank(GridSize.of(15), key);
+  const grid = whiteGrid(GridSize.of(15));
+  return {
+    ...blank,
+    builder: {
+      ...blank.builder,
+      puzzle: Puzzle.withWords(
+        Puzzle.withGrid(blank.builder.puzzle, grid),
+        Numbering.assign(grid, WordDerivation.derive(grid)),
+      ),
+    },
+  };
 }
 
 describe('modalFacade.ts', () => {

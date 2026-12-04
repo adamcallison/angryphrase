@@ -8,10 +8,11 @@ import { Grid } from '../../../src/domain/grid/Grid';
 import { GridSize } from '../../../src/domain/grid/GridSize';
 import { Letter } from '../../../src/domain/letter/Letter';
 import { Row } from '../../../src/domain/grid/Row';
+import { whiteGrid } from '../../helpers/whiteGrid';
 
 describe('GridInteraction', () => {
   function blankGrid(size: number): Grid {
-    return Grid.blank(GridSize.of(size));
+    return whiteGrid(GridSize.of(size));
   }
 
   function setCell(g: Grid, row: number, col: number, cell: CellType): Grid {

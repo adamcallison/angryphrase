@@ -24,7 +24,7 @@ export const Puzzle: {
   withMetadata(p: Puzzle, title: Title, author: Author): Puzzle;
 } = {
   blank(size: GridSize, key: PuzzleKey): Puzzle {
-    const grid = Grid.blank(size);
+    const grid = Grid.black(size);
     const words = Numbering.assign(grid, WordDerivation.derive(grid));
     return {
       key,
