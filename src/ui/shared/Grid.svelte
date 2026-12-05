@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { GridVM, CellHilite } from '../bindings/viewmodels/gridVM';
+  import type { GridVM, CellHilite, BoundaryColor } from '../bindings/viewmodels/gridVM';
 
   let {
     vm,
@@ -19,12 +19,36 @@
       default: return 'bg-white';
     }
   }
+
+  function rightBorderClass(color: BoundaryColor): string {
+    switch (color) {
+      case 'black': return 'border-r-black';
+      case 'gray':
+      default: return 'border-r-gray-300';
+    }
+  }
+
+  function bottomBorderClass(color: BoundaryColor): string {
+    switch (color) {
+      case 'black': return 'border-b-black';
+      case 'gray':
+      default: return 'border-b-gray-300';
+    }
+  }
+
+  function frameClass(color: BoundaryColor): string {
+    switch (color) {
+      case 'black': return 'border-black';
+      case 'gray':
+      default: return 'border-gray-300';
+    }
+  }
 </script>
 
 <div
   role="grid"
   aria-label="Crossword grid"
-  class="inline-grid @container aspect-square w-[min(100%,calc(var(--grid-size)*var(--grid-cell-pitch)))] grid-cols-[repeat(var(--grid-size),minmax(0,var(--grid-cell-pitch)))] grid-rows-[repeat(var(--grid-size),minmax(0,var(--grid-cell-pitch)))] border-t border-l border-gray-300"
+  class="inline-grid @container aspect-square w-[min(100%,calc(var(--grid-size)*var(--grid-cell-pitch)))] grid-cols-[repeat(var(--grid-size),minmax(0,var(--grid-cell-pitch)))] grid-rows-[repeat(var(--grid-size),minmax(0,var(--grid-cell-pitch)))] border-t border-l {frameClass(vm.frame)}"
   style="--grid-size: {vm.size}">
   {#each vm.cells as row}
     <div role="row" class="contents">
@@ -32,7 +56,7 @@
         <div
           role="gridcell"
           aria-label={cell.label}
-          class="relative border-b border-r border-gray-300 {cell.black ? 'bg-black' : cellColor(cell.hilite)}">
+          class="relative border-b border-r {bottomBorderClass(cell.borderBottom)} {rightBorderClass(cell.borderRight)} {cell.black ? 'bg-black' : cellColor(cell.hilite)}">
           {#if cell.number !== null}
             <span class="absolute left-0 top-0 px-0.5 text-[calc(var(--grid-number-font-ratio)*1cqi/var(--grid-size))] leading-none text-gray-700">{cell.number}</span>
           {/if}

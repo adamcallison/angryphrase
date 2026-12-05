@@ -8,6 +8,10 @@ import type { Cursor } from '../../../domain/grid/Cursor';
 
 export type CellHilite = 'none' | 'selected' | 'in-word';
 
+export type BoundaryPolicy = 'all-black' | 'gray-between-blacks';
+
+export type BoundaryColor = 'black' | 'gray';
+
 type GridCellVM = {
   row: number;
   col: number;
@@ -17,6 +21,8 @@ type GridCellVM = {
   hilite: CellHilite;
   separatorRight: CellSeparator;
   separatorBottom: CellSeparator;
+  borderRight: BoundaryColor;
+  borderBottom: BoundaryColor;
   selectable: boolean;
   label: string;
 };
@@ -24,6 +30,7 @@ type GridCellVM = {
 export type GridVM = {
   size: number;
   cells: GridCellVM[][];
+  frame: BoundaryColor;
   typingFocusSeq: number;
   cursorAnnouncement: string;
 };
@@ -35,8 +42,9 @@ export function deriveGridVM(input: {
   whichLetter: 'answer' | 'player';
   selectedWordCells: ReadonlySet<string>;
   typingFocusSeq: number;
+  boundaries: BoundaryPolicy;
 }): GridVM {
-  const { grid, cursor, words, whichLetter, selectedWordCells, typingFocusSeq } = input;
+  const { grid, cursor, words, whichLetter, selectedWordCells, typingFocusSeq, boundaries } = input;
   const runCells = WordTopology.partOfRunCells(grid);
   const size = grid.length;
   const wordStartNumber = new Map<string, number>();
@@ -47,10 +55,29 @@ export function deriveGridVM(input: {
 
   let cursorAnnouncement = '';
 
-  const cells: GridCellVM[][] = grid.map((rowCells, r): GridCellVM[] =>
-    rowCells.map((cell, c): GridCellVM => {
+  const cells: GridCellVM[][] = grid.map((rowCells, r): GridCellVM[] => {
+    // Null at the last row doubles as the noUncheckedIndexedAccess guard and the
+    // outer-frame rule: the last row's borderBottom is never an in-grid boundary.
+    const rowBelow = grid[r + 1] ?? null;
+    return rowCells.map((cell, c): GridCellVM => {
       const black = cell.black;
       const key = cellKey(r, c);
+
+      // Null at the last column doubles as the indexed-access guard and the
+      // outer-frame rule: the last column's borderRight is never in-grid.
+      const rightNeighbour = rowCells[c + 1] ?? null;
+      const belowNeighbour = rowBelow?.[c] ?? null;
+
+      const borderRight: BoundaryColor =
+        boundaries === 'all-black' ||
+        (rightNeighbour !== null && !(black && rightNeighbour.black))
+          ? 'black'
+          : 'gray';
+      const borderBottom: BoundaryColor =
+        boundaries === 'all-black' ||
+        (belowNeighbour !== null && !(black && belowNeighbour.black))
+          ? 'black'
+          : 'gray';
 
       const letter = black
         ? null
@@ -104,11 +131,15 @@ export function deriveGridVM(input: {
         hilite,
         separatorRight,
         separatorBottom,
+        borderRight,
+        borderBottom,
         selectable,
         label: labelParts.join(', '),
       };
-    }),
-  );
+    });
+  });
 
-  return { size, cells, typingFocusSeq, cursorAnnouncement };
+  const frame: BoundaryColor = boundaries === 'all-black' ? 'black' : 'gray';
+
+  return { size, cells, frame, typingFocusSeq, cursorAnnouncement };
 }

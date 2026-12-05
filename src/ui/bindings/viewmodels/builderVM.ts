@@ -157,6 +157,7 @@ export function deriveBuilderShellVM(state: BuilderState): BuilderShellVM {
     whichLetter: 'answer',
     selectedWordCells,
     typingFocusSeq: state.typingFocusSeq,
+    boundaries: 'gray-between-blacks',
   });
   const cluePanel = deriveCluePanelVM({
     grid: state.puzzle.grid,

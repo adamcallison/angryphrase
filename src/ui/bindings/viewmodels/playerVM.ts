@@ -188,6 +188,7 @@ export function derivePlayerShellVM(state: PlayerState): PlayerShellVM {
     whichLetter: 'player',
     selectedWordCells,
     typingFocusSeq: state.typingFocusSeq,
+    boundaries: 'all-black',
   });
   const banner = deriveActiveClueBannerVM({
     puzzle: state.puzzle,
