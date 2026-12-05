@@ -35,11 +35,6 @@
   --toast-bottom-inset: env(safe-area-inset-bottom);
 }
 
-/* Per-breakpoint grid growth. These override points must stay pure static
-   literals: a :root-declared var embedding var(--grid-size) resolves against
-   :root, where it does not exist (verified empirically; see §11). */
-@media (min-width: 1024px) { :root { --grid-cell-pitch: 3rem; } }
-
 /* Clue-panel auto-scroll motion pairing. scrollRowIntoView assigns
    scrollTop directly; direct assignment honours scroll-behavior. */
 .clue-panel-scroll { scroll-behavior: smooth; }
