@@ -2,17 +2,23 @@
   import type { ActiveClueBannerVM } from '../bindings/viewmodels/playerVM';
 
   let { vm }: { vm: ActiveClueBannerVM } = $props();
+
+  const label: string | null = $derived(
+    vm.wordNumber !== null && vm.direction !== null
+      ? `${vm.wordNumber} ${vm.direction === 'across' ? 'Across' : 'Down'}`
+      : null
+  );
+  const clueText: string | null = $derived(
+    vm.displayClue !== null
+      ? vm.displayClue +
+        (vm.lengthPatternLabel !== null ? ` ${vm.lengthPatternLabel}` : '')
+      : null
+  );
 </script>
 
-<div class="min-h-[3rem] flex items-center gap-3 rounded border border-gray-200 bg-surface px-4 py-2 text-gray-800">
-  {#if vm.wordNumber === null || vm.direction === null || vm.displayClue === null}
-    <span class="text-sm text-gray-400 italic">Select a cell or clue to see the active clue.</span>
-  {:else}
-    <span class="font-bold text-lg">{vm.wordNumber}</span>
-    <span class="text-xs uppercase tracking-wide text-gray-500">{vm.direction}</span>
-    <span class="flex-1 text-sm">{vm.displayClue}</span>
-    {#if vm.lengthPatternLabel !== null}
-      <span class="text-xs text-gray-500">{vm.lengthPatternLabel}</span>
-    {/if}
+<div class="flex min-h-6 items-baseline gap-3 text-base text-gray-800">
+  {#if label !== null && clueText !== null}
+    <span class="font-bold shrink-0">{label}</span>
+    <span class="min-w-0 flex-1">{clueText}</span>
   {/if}
 </div>
