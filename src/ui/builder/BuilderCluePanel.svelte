@@ -115,7 +115,7 @@
               onblur={() => dispatchEditClue(entry)}
             />
             {#if entry.lengthPatternLabel !== null}
-              <span class="relative text-xs text-gray-500">{entry.lengthPatternLabel}</span>
+              <span class="relative text-sm text-gray-800">{entry.lengthPatternLabel}</span>
             {/if}
             <div class="relative flex gap-2">
               {#if entry.isStartableJoinSource && !isInJoinMode}

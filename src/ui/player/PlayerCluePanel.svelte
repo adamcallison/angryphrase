@@ -14,6 +14,12 @@
 
   const allEntries: ClueEntryVM[] = $derived([...vm.across, ...vm.down]);
 
+  // Joins the enumeration onto the clue text exactly as ActiveClueBanner does;
+  // lengthPatternLabel is null for non-chain-heads, so that check suffices.
+  function clueText(entry: ClueEntryVM): string {
+    return entry.displayClue + (entry.lengthPatternLabel !== null ? ` ${entry.lengthPatternLabel}` : '');
+  }
+
   function onOptionKeydown(e: KeyboardEvent, entry: ClueEntryVM, liRefs: Record<string, HTMLElement>): void {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       const idx = allEntries.findIndex((x) => x.id === entry.id);
@@ -58,12 +64,7 @@
         onkeydown={(e) => onOptionKeydown(e, entry, liRefs)}
       >
         <span class="font-bold text-gray-800">{entry.number}.</span>
-        <div class="flex flex-col gap-0.5 flex-1">
-          <span class="text-sm text-gray-800">{entry.displayClue}</span>
-          {#if entry.isChainHead && entry.lengthPatternLabel !== null}
-            <span class="text-xs text-gray-500">{entry.lengthPatternLabel}</span>
-          {/if}
-        </div>
+        <span class="flex-1 text-sm text-gray-800">{clueText(entry)}</span>
       </li>
     {/snippet}
 
