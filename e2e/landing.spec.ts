@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('landing: boot lands on the landing page and neither route persists across reload', async ({
-  page
-}) => {
+test('landing: click through Build and Play, with Back in between', async ({ page }) => {
   await page.goto('/');
 
   await expect(
@@ -19,7 +17,7 @@ test('landing: boot lands on the landing page and neither route persists across 
     page.getByRole('heading', { level: 2, name: 'Build a puzzle', exact: true })
   ).toBeVisible();
 
-  await page.reload();
+  await page.goBack();
   await expect(
     page.getByRole('heading', { level: 2, name: 'What would you like to do?', exact: true })
   ).toBeVisible();

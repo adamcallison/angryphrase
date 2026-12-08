@@ -10,8 +10,7 @@ function cell(page: Page, row: number, col: number) {
 }
 
 test('builder: build a complete 3×3 and export it', async ({ page }, testInfo) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Build', exact: true }).click();
+  await page.goto('/#/build');
   await expect(
     page.getByRole('heading', { level: 2, name: 'Build a puzzle', exact: true })
   ).toBeVisible();
@@ -104,8 +103,7 @@ test('builder: build a complete 3×3 and export it', async ({ page }, testInfo) 
 });
 
 test('builder: autosave survives reload via pagehide flush', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Build', exact: true }).click();
+  await page.goto('/#/build');
   await expect(
     page.getByRole('heading', { level: 2, name: 'Build a puzzle', exact: true })
   ).toBeVisible();
@@ -131,9 +129,12 @@ test('builder: autosave survives reload via pagehide flush', async ({ page }) =>
   await title.fill('Persisted');
   await title.blur();
 
-  // No wait: the pagehide flush is the wiring under test.
+  // No wait: the pagehide flush is the wiring under test. The reload keeps
+  // the #/build hash, so the builder is up directly — no navigation needed.
   await page.reload();
-  await page.getByRole('button', { name: 'Build', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Build a puzzle', exact: true })
+  ).toBeVisible();
   await expect(cell(page, 0, 0)).toHaveAccessibleName(/letter C/);
   await expect(page.getByLabel('Title')).toHaveValue('Persisted');
 });
@@ -142,8 +143,7 @@ test('builder: export incomplete, re-import over content via confirm modal', asy
   { page },
   testInfo
 ) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Build', exact: true }).click();
+  await page.goto('/#/build');
   await expect(
     page.getByRole('heading', { level: 2, name: 'Build a puzzle', exact: true })
   ).toBeVisible();

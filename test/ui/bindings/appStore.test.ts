@@ -123,6 +123,51 @@ describe('appStore.svelte.ts', () => {
     expect(store.getRoute()).toBe('landing');
   });
 
+  it('appStore: onRouteChange fires once with the new route on a navigate dispatch', () => {
+    const onRouteChange = vi.fn();
+    const freshStore = createAppStore(
+      makeBlankAppState(42),
+      { rng: seededRng, now: () => fakeClock.now() },
+      ports,
+      { onRouteChange },
+    );
+
+    freshStore.dispatch({ kind: 'navigate', route: 'build' });
+
+    expect(onRouteChange).toHaveBeenCalledTimes(1);
+    expect(onRouteChange).toHaveBeenCalledWith('build');
+    expect(freshStore.getRoute()).toBe('build');
+  });
+
+  it('appStore: onRouteChange does not fire when navigate targets the current route', () => {
+    const onRouteChange = vi.fn();
+    const freshStore = createAppStore(
+      makeBlankAppState(42),
+      { rng: seededRng, now: () => fakeClock.now() },
+      ports,
+      { onRouteChange },
+    );
+    expect(freshStore.getRoute()).toBe('landing');
+
+    freshStore.dispatch({ kind: 'navigate', route: 'landing' });
+
+    expect(onRouteChange).not.toHaveBeenCalled();
+  });
+
+  it('appStore: onRouteChange does not fire for non-route intents', () => {
+    const onRouteChange = vi.fn();
+    const freshStore = createAppStore(
+      makeBlankAppState(42),
+      { rng: seededRng, now: () => fakeClock.now() },
+      ports,
+      { onRouteChange },
+    );
+
+    freshStore.dispatch({ target: 'builder', kind: 'switch-to-fill' });
+
+    expect(onRouteChange).not.toHaveBeenCalled();
+  });
+
   it('appStore: dispatch BuilderIntent (e.g., change-grid-size) updates state.builder', () => {
     const beforeGrid = store.getBuilder().puzzle.grid;
     expect(beforeGrid.length).toBe(15);

@@ -39,7 +39,7 @@ export function createAppStore(
   initial: AppState,
   deps: AppDeps,
   ports: AppPorts,
-  options?: { persistenceDebounceMs?: number },
+  options?: { persistenceDebounceMs?: number; onRouteChange?: (route: AppState['route']) => void },
 ): AppStore {
   let state: AppState = $state(initial);
   let activeQueue: AnyIntent[] | null = null;
@@ -59,6 +59,9 @@ export function createAppStore(
           const modalWasOpen = s.modal !== null;
           const previousBuilder = state.builder;
           const previousPlayer = state.player;
+          // Route snapshot taken per intent, like the builder/player snapshots
+          // above, so the notification below fires only on a value change.
+          const previousRoute = state.route;
           const result = reduceApp(s, next, d);
           const folded = applyEventsToApp(result.state, result.events, d);
           s = folded.state;
@@ -78,6 +81,13 @@ export function createAppStore(
           }
           if (state.player !== previousPlayer) {
             scheduler.schedulePlayerSave(state.player);
+          }
+          // Compare by route value, not state identity: a navigate that lands
+          // on the current route still spreads a fresh state object. The
+          // callback is a read-only observation; it must not dispatch back.
+          const onRouteChange = options?.onRouteChange;
+          if (onRouteChange !== undefined && state.route !== previousRoute) {
+            onRouteChange(state.route);
           }
           for (const event of folded.leftoverEvents) {
             const followup = performExternalEvent(event);

@@ -9,9 +9,10 @@ function cell(page: Page, row: number, col: number) {
   return page.getByRole('gridcell', { name });
 }
 
-async function openImportScreen(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect(
+// Assertion-only: the import screen is up. After a deep link or a reload at
+// #/play it already is — there is no Build/Play click to make.
+function expectImportScreen(page: Page) {
+  return expect(
     page.getByRole('heading', { level: 2, name: 'Import a puzzle to start solving', exact: true })
   ).toBeVisible();
 }
@@ -28,8 +29,8 @@ async function importFixturePuzzle(page: Page): Promise<void> {
 }
 
 async function startSolvingFixturePuzzle(page: Page): Promise<void> {
-  await page.goto('/');
-  await openImportScreen(page);
+  await page.goto('/#/play');
+  await expectImportScreen(page);
   await importFixturePuzzle(page);
 }
 
@@ -78,9 +79,10 @@ test('player: progress persists across reload via pagehide flush', async ({ page
   await page.keyboard.type('CAT');
 
   // The pagehide flush is the wiring under test: reload immediately, no waits.
+  // The reload keeps the #/play hash, so the import screen is already up.
   await page.reload();
 
-  await openImportScreen(page);
+  await expectImportScreen(page);
   await importFixturePuzzle(page);
 
   await expect(cell(page, 0, 0)).toHaveAccessibleName(/letter C/);
@@ -91,9 +93,9 @@ test('player: URL import', async ({ page }) => {
     route.fulfill({ path: FIXTURE_PATH, contentType: 'application/json' })
   );
 
-  await page.goto('/');
-  await openImportScreen(page);
-  await page.locator('#puzzle-url').fill('http://localhost:4173/e2e-puzzle.json');
+  await page.goto('/#/play');
+  await expectImportScreen(page);
+  await page.getByLabel('…or paste a puzzle URL', { exact: true }).fill('http://localhost:4173/e2e-puzzle.json');
   await page.getByRole('button', { name: 'Load from URL' }).click();
 
   await expect(
