@@ -4,9 +4,11 @@ import type { PuzzleKey } from '../domain/puzzle/PuzzleKey';
 // Key-naming convention:
 // - Builder snapshot: one shared slot at 'angryphrase:builder'.
 // - Player progress: one slot per puzzle key at 'angryphrase:player-progress:' + String(key).
+// - Player session: one shared slot at 'angryphrase:player-session' (the currently-solving puzzle pointer).
 // PuzzleKey is a Brand<'PuzzleKey', string>, so String(key) yields the underlying UUID string.
 const BUILDER_KEY = 'angryphrase:builder';
 const PLAYER_PREFIX = 'angryphrase:player-progress:';
+const PLAYER_SESSION_KEY = 'angryphrase:player-session';
 
 function coerceError(err: unknown): Error {
   return err instanceof Error ? err : new Error(String(err));
@@ -59,6 +61,15 @@ export function createLocalStoragePort(): StoragePort {
     },
     clearPlayerProgress(key: PuzzleKey): Error | null {
       return removeKey(PLAYER_PREFIX + String(key));
+    },
+    loadPlayerSession(): LoadResult<string> {
+      return loadKey(PLAYER_SESSION_KEY);
+    },
+    savePlayerSession(blob: string): Error | null {
+      return saveKey(PLAYER_SESSION_KEY, blob);
+    },
+    clearPlayerSession(): Error | null {
+      return removeKey(PLAYER_SESSION_KEY);
     },
   };
 }

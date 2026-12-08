@@ -137,6 +137,78 @@ describe('localStoragePort', () => {
     getItemSpy.mockRestore();
   });
 
+  it('localStoragePort: loadPlayerSession returns absent when nothing saved', () => {
+    const port = createLocalStoragePort();
+    expect(port.loadPlayerSession()).toEqual({ kind: 'absent' });
+  });
+
+  it('localStoragePort: savePlayerSession then loadPlayerSession returns the saved blob', () => {
+    const port = createLocalStoragePort();
+    port.savePlayerSession('session-v1');
+    expect(port.loadPlayerSession()).toEqual({ kind: 'loaded', value: 'session-v1' });
+  });
+
+  it('localStoragePort: clearPlayerSession removes the saved blob', () => {
+    const port = createLocalStoragePort();
+    port.savePlayerSession('session-v1');
+    port.clearPlayerSession();
+    expect(port.loadPlayerSession()).toEqual({ kind: 'absent' });
+  });
+
+  it('localStoragePort: clearPlayerSession does not affect builder or player progress slots', () => {
+    const port = createLocalStoragePort();
+    port.saveBuilder('snapshot-v1');
+    port.savePlayerProgress(KEY_A, 'progress-a');
+    port.savePlayerSession('session-v1');
+    port.clearPlayerSession();
+    expect(port.loadBuilder()).toEqual({ kind: 'loaded', value: 'snapshot-v1' });
+    expect(port.loadPlayerProgress(KEY_A)).toEqual({ kind: 'loaded', value: 'progress-a' });
+    expect(port.loadPlayerSession()).toEqual({ kind: 'absent' });
+  });
+
+  it('localStoragePort: savePlayerSession returns an Error when localStorage.setItem throws (graceful failure)', () => {
+    const port = createLocalStoragePort();
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const setItemSpy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    const result = port.savePlayerSession('session-v1');
+    expect(() => result).not.toThrow();
+    expect(result).toBeInstanceOf(Error);
+    expect((result as Error).message).toBe('QuotaExceededError');
+    expect(warnSpy).not.toHaveBeenCalled();
+    warnSpy.mockRestore();
+    setItemSpy.mockRestore();
+  });
+
+  it('localStoragePort: loadPlayerSession returns failed when localStorage.getItem throws (graceful failure)', () => {
+    const port = createLocalStoragePort();
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const getItemSpy = vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
+      throw new Error('SecurityError');
+    });
+    const result = port.loadPlayerSession();
+    expect(result).toEqual({ kind: 'failed', error: new Error('SecurityError') });
+    expect(warnSpy).toHaveBeenCalledOnce();
+    warnSpy.mockRestore();
+    getItemSpy.mockRestore();
+  });
+
+  it('localStoragePort: clearPlayerSession returns an Error when localStorage.removeItem throws (graceful failure)', () => {
+    const port = createLocalStoragePort();
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const removeItemSpy = vi.spyOn(localStorage, 'removeItem').mockImplementation(() => {
+      throw new Error('SecurityError');
+    });
+    const result = port.clearPlayerSession();
+    expect(() => result).not.toThrow();
+    expect(result).toBeInstanceOf(Error);
+    expect((result as Error).message).toBe('SecurityError');
+    expect(warnSpy).not.toHaveBeenCalled();
+    warnSpy.mockRestore();
+    removeItemSpy.mockRestore();
+  });
+
   it('localStoragePort: savePlayerProgress returns an Error when localStorage.setItem throws (graceful failure)', () => {
     const port = createLocalStoragePort();
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});

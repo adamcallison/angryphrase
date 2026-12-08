@@ -3,6 +3,8 @@ import { AppState } from '../../../src/app/state/state';
 import type { AppState as AppStateType } from '../../../src/app/state/state';
 import type { BuilderIntent } from '../../../src/builder/state/intents';
 import { createAppStore, type AppPorts, type AppStore } from '../../../src/ui/bindings/appStore.svelte';
+import { serializePlayerProgress, parsePlayerProgress, parsePlayerSession } from '../../../src/ui/bindings/persistenceCodec';
+import { PlayerState } from '../../../src/player/state/state';
 import { InMemoryStoragePort } from '../../fakes/InMemoryStoragePort';
 import { StubDownloadPort } from '../../fakes/StubDownloadPort';
 import { SeededRng } from '../../fakes/SeededRng';
@@ -513,6 +515,10 @@ describe('appStore.svelte.ts', () => {
     store.dispatch({ target: 'player', kind: 'import-puzzle', fileContent: serializeComplete(puzzle) });
     store.dispatch({ kind: 'navigate', route: 'play' });
 
+    // Flush the import's enter-solving saves (progress + session) before the
+    // one-shot write error is armed, so only the manual save below can hit it.
+    vi.advanceTimersByTime(400);
+
     inMemoryStorage.nextWriteError = new Error('quota');
     store.getScheduler().schedulePlayerSave(store.getPlayer());
     vi.advanceTimersByTime(400);
@@ -623,5 +629,213 @@ describe('appStore.svelte.ts', () => {
     vi.advanceTimersByTime(1000);
 
     expect(inMemoryStorage.getBuilderBlob()).toBeNull();
+  });
+
+  it('appStore: entering solving schedules a session save (advance 400ms → the slot holds a parseable player-session blob with the imported key)', () => {
+    const puzzle = makeCompletePuzzle(37, 3);
+    store.dispatch({ target: 'player', kind: 'import-puzzle', fileContent: serializeComplete(puzzle) });
+
+    vi.advanceTimersByTime(400);
+
+    const blob = inMemoryStorage.getPlayerSessionBlob();
+    expect(blob).not.toBeNull();
+    const restored = parsePlayerSession(blob!);
+    expect(restored).not.toBeNull();
+    expect(restored!.key).toBe(puzzle.key);
+  });
+
+  it('appStore: entering solving does not write the session synchronously (within 100ms)', () => {
+    const puzzle = makeCompletePuzzle(41, 3);
+    store.dispatch({ target: 'player', kind: 'import-puzzle', fileContent: serializeComplete(puzzle) });
+
+    vi.advanceTimersByTime(100);
+
+    expect(inMemoryStorage.getPlayerSessionBlob()).toBeNull();
+  });
+
+  it('appStore: leaving solving via import-new-puzzle clears the session slot synchronously', () => {
+    const puzzle = makeCompletePuzzle(43, 3);
+    store.dispatch({ target: 'player', kind: 'import-puzzle', fileContent: serializeComplete(puzzle) });
+    vi.advanceTimersByTime(400);
+    expect(inMemoryStorage.getPlayerSessionBlob()).not.toBeNull();
+
+    store.dispatch({ target: 'player', kind: 'import-new-puzzle' });
+
+    expect(inMemoryStorage.getPlayerSessionBlob()).toBeNull();
+  });
+
+  it('appStore: import-new-puzzle cancels a still-pending session save (advance timers → slot stays null)', () => {
+    const puzzle = makeCompletePuzzle(47, 3);
+    store.dispatch({ target: 'player', kind: 'import-puzzle', fileContent: serializeComplete(puzzle) });
+    expect(inMemoryStorage.getPlayerSessionBlob()).toBeNull();
+
+    store.dispatch({ target: 'player', kind: 'import-new-puzzle' });
+
+    vi.advanceTimersByTime(1000);
+    expect(inMemoryStorage.getPlayerSessionBlob()).toBeNull();
+  });
+
+  it('appStore: import-new-puzzle leaves the keyed progress blob intact (only the session slot is cleared)', () => {
+    const puzzle = makeCompletePuzzle(53, 3);
+    store.dispatch({ target: 'player', kind: 'import-puzzle', fileContent: serializeComplete(puzzle) });
+    vi.advanceTimersByTime(400);
+    expect(inMemoryStorage.getPlayerProgressMap().has(String(puzzle.key))).toBe(true);
+    expect(inMemoryStorage.getPlayerSessionBlob()).not.toBeNull();
+
+    store.dispatch({ target: 'player', kind: 'import-new-puzzle' });
+
+    expect(inMemoryStorage.getPlayerSessionBlob()).toBeNull();
+    expect(inMemoryStorage.getPlayerProgressMap().has(String(puzzle.key))).toBe(true);
+  });
+
+  it('appStore: confirm-reset-player stays solving — session slot kept, progress slot cleared by its event', () => {
+    const puzzle = makeCompletePuzzle(59, 3);
+    store.dispatch({ target: 'player', kind: 'import-puzzle', fileContent: serializeComplete(puzzle) });
+    vi.advanceTimersByTime(400);
+    expect(inMemoryStorage.getPlayerSessionBlob()).not.toBeNull();
+
+    store.dispatch({ target: 'player', kind: 'confirm-reset-player' });
+
+    expect(store.getPlayer().phase).toBe('solving');
+    expect(inMemoryStorage.getPlayerSessionBlob()).not.toBeNull();
+    expect(inMemoryStorage.getPlayerProgressMap().has(String(puzzle.key))).toBe(false);
+  });
+
+  it('appStore: a solving→solving change does not schedule a session save (type-letter then advance → no new session write)', () => {
+    const puzzle = makeCompletePuzzle(61, 3);
+    store.dispatch({ target: 'player', kind: 'import-puzzle', fileContent: serializeComplete(puzzle) });
+    vi.advanceTimersByTime(400);
+    expect(inMemoryStorage.getPlayerSessionBlob()).not.toBeNull();
+
+    // Drain the slot straight through the port: a wrongly-scheduled session
+    // save would re-populate it when the timers advance below.
+    inMemoryStorage.clearPlayerSession();
+
+    const player = store.getPlayer();
+    expect(player.phase).toBe('solving');
+    if (player.phase !== 'solving') throw new Error('unreachable');
+    store.dispatch({ target: 'player', kind: 'select-cell', cell: Grid.tryCoord(player.puzzle.grid, 0, 0)! });
+    store.dispatch({ target: 'player', kind: 'type-letter', letter: Letter.try('A')! });
+
+    vi.advanceTimersByTime(1000);
+
+    expect(inMemoryStorage.getPlayerSessionBlob()).toBeNull();
+  });
+
+  it('appStore: leaving solving flushes the pending progress save synchronously — letters typed inside the debounce window are on disk at the exit dispatch, and the session slot is cleared', () => {
+    const puzzle = makeCompletePuzzle(79, 3);
+    store.dispatch({ target: 'player', kind: 'import-puzzle', fileContent: serializeComplete(puzzle) });
+    const player = store.getPlayer();
+    expect(player.phase).toBe('solving');
+    if (player.phase !== 'solving') throw new Error('unreachable');
+    store.dispatch({ target: 'player', kind: 'select-cell', cell: Grid.tryCoord(player.puzzle.grid, 0, 0)! });
+    store.dispatch({ target: 'player', kind: 'type-letter', letter: Letter.try('A')! });
+    // No timer advance: the typed letter sits only in the pending snapshot.
+
+    store.dispatch({ target: 'player', kind: 'import-new-puzzle' });
+
+    const saved = inMemoryStorage.getPlayerProgressMap().get(String(puzzle.key));
+    expect(saved).not.toBeUndefined();
+    const parsed = parsePlayerProgress(saved!);
+    expect(parsed).not.toBeNull();
+    expect(parsed!.playerLetters[0]![0]).toEqual(Letter.try('A'));
+    expect(inMemoryStorage.getPlayerSessionBlob()).toBeNull();
+  });
+
+  it('appStore: a non-solving player change schedules no player save (cannot clobber)', () => {
+    const puzzle = makeCompletePuzzle(83, 3);
+    store.dispatch({ target: 'player', kind: 'import-puzzle', fileContent: serializeComplete(puzzle) });
+    const player = store.getPlayer();
+    expect(player.phase).toBe('solving');
+    if (player.phase !== 'solving') throw new Error('unreachable');
+    store.dispatch({ target: 'player', kind: 'select-cell', cell: Grid.tryCoord(player.puzzle.grid, 0, 0)! });
+    store.dispatch({ target: 'player', kind: 'type-letter', letter: Letter.try('A')! });
+    store.dispatch({ target: 'player', kind: 'import-new-puzzle' });
+
+    // The exit flush landed the typed letter synchronously.
+    const flushed = inMemoryStorage.getPlayerProgressMap().get(String(puzzle.key));
+    expect(flushed).not.toBeUndefined();
+
+    // An import-phase report intent changes the player slice while non-solving.
+    store.dispatch({ target: 'player', kind: 'report-import-read-failure' });
+
+    vi.advanceTimersByTime(1000);
+
+    const after = inMemoryStorage.getPlayerProgressMap().get(String(puzzle.key));
+    expect(after).toBe(flushed);
+  });
+
+  it('appStore: a booted solving player re-attaches saved letters (initial player solving + progress blob in storage → letters applied by the construction-time dispatch)', () => {
+    const puzzle = makeCompletePuzzle(67, 3);
+    const player = PlayerState.loaded(puzzle);
+    expect(player.phase).toBe('solving');
+    if (player.phase !== 'solving') throw new Error('unreachable');
+    const marked = Grid.updateCells(player.puzzle.grid, [
+      {
+        row: Row.of(0),
+        col: Col.of(0),
+        cell: Cell.setPlayerLetter(Grid.cellAt(player.puzzle.grid, Row.of(0), Col.of(0)), Letter.try('Q')!),
+      },
+      {
+        row: Row.of(2),
+        col: Col.of(2),
+        cell: Cell.setPlayerLetter(Grid.cellAt(player.puzzle.grid, Row.of(2), Col.of(2)), Letter.try('Z')!),
+      },
+    ]);
+    const solving = { ...player, puzzle: Puzzle.withGrid(player.puzzle, marked) };
+    inMemoryStorage.savePlayerProgress(puzzle.key, serializePlayerProgress(solving));
+
+    const booted = createAppStore(
+      { ...makeBlankAppState(42), player },
+      { rng: seededRng, now: () => fakeClock.now() },
+      ports,
+    );
+
+    const bootedPlayer = booted.getPlayer();
+    expect(bootedPlayer.phase).toBe('solving');
+    if (bootedPlayer.phase !== 'solving') throw new Error('unreachable');
+    expect(Grid.cellAt(bootedPlayer.puzzle.grid, Row.of(0), Col.of(0)).playerLetter).toEqual(Letter.try('Q'));
+    expect(Grid.cellAt(bootedPlayer.puzzle.grid, Row.of(2), Col.of(2)).playerLetter).toEqual(Letter.try('Z'));
+  });
+
+  it('appStore: a booted solving player with no progress blob stays pristine (no throw, grid unchanged)', () => {
+    const puzzle = makeCompletePuzzle(71, 3);
+    const player = PlayerState.loaded(puzzle);
+    const makeBooted = () => createAppStore(
+      { ...makeBlankAppState(42), player },
+      { rng: seededRng, now: () => fakeClock.now() },
+      ports,
+    );
+
+    expect(() => makeBooted()).not.toThrow();
+
+    const bootedPlayer = makeBooted().getPlayer();
+    expect(bootedPlayer.phase).toBe('solving');
+    if (bootedPlayer.phase !== 'solving') throw new Error('unreachable');
+    expect(Grid.cellAt(bootedPlayer.puzzle.grid, Row.of(0), Col.of(0)).playerLetter).toBeNull();
+  });
+
+  it('appStore: a booted solving player with a corrupt progress blob stays pristine (console.warn fires, no throw)', () => {
+    const puzzle = makeCompletePuzzle(73, 3);
+    const player = PlayerState.loaded(puzzle);
+    inMemoryStorage.savePlayerProgress(puzzle.key, 'not-valid-player-progress-json');
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const makeBooted = () => createAppStore(
+      { ...makeBlankAppState(42), player },
+      { rng: seededRng, now: () => fakeClock.now() },
+      ports,
+    );
+
+    expect(() => makeBooted()).not.toThrow();
+
+    const bootedPlayer = makeBooted().getPlayer();
+    expect(warnSpy).toHaveBeenCalled();
+    expect(bootedPlayer.phase).toBe('solving');
+    if (bootedPlayer.phase !== 'solving') throw new Error('unreachable');
+    expect(Grid.cellAt(bootedPlayer.puzzle.grid, Row.of(0), Col.of(0)).playerLetter).toBeNull();
+
+    warnSpy.mockRestore();
   });
 });

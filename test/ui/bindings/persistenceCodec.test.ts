@@ -7,6 +7,8 @@ import {
   parseBuilderSnapshot,
   serializePlayerProgress,
   parsePlayerProgress,
+  serializePlayerSession,
+  parsePlayerSession,
   type BuilderSnapshot,
   type PlayerProgressBlob,
 } from '../../../src/ui/bindings/persistenceCodec';
@@ -14,6 +16,8 @@ import { BuilderState } from '../../../src/builder/state/state';
 import { PlayerState } from '../../../src/player/state/state';
 import { Puzzle } from '../../../src/domain/puzzle/Puzzle';
 import { PuzzleKey } from '../../../src/domain/puzzle/PuzzleKey';
+import { Title } from '../../../src/domain/puzzle/Title';
+import { Author } from '../../../src/domain/puzzle/Author';
 import { GridSize } from '../../../src/domain/grid/GridSize';
 import { Grid } from '../../../src/domain/grid/Grid';
 import { Cell } from '../../../src/domain/grid/Cell';
@@ -23,6 +27,9 @@ import { Col } from '../../../src/domain/grid/Col';
 import { DisplacedClue } from '../../../src/domain/builder/DisplacedClue';
 import { Numbering } from '../../../src/domain/word/Numbering';
 import { WordDerivation } from '../../../src/domain/word/WordDerivation';
+import { WordNumber } from '../../../src/domain/word/WordNumber';
+import { WordLength } from '../../../src/domain/word/WordLength';
+import type { Word } from '../../../src/domain/word/Word';
 import { SeededRng } from '../../fakes/SeededRng';
 import type { BuilderState as BuilderStateType } from '../../../src/builder/state/state';
 import type { PlayerState as PlayerStateType } from '../../../src/player/state/state';
@@ -66,6 +73,28 @@ function makeAllBlackPuzzle(seed: number, size: number): PuzzleType {
   }
   const words = Numbering.assign(grid, WordDerivation.derive(grid));
   return Puzzle.withWords(Puzzle.withGrid(puzzle, grid), words);
+}
+
+function makeCompletePuzzle(seed: number): PuzzleType {
+  const rng = makeRng(seed);
+  const key = PuzzleKey.generate(rng);
+  let p = Puzzle.blank(GridSize.of(2), key);
+  let grid = p.grid;
+  grid = Grid.setCell(grid, Row.of(0), Col.of(0), Cell.setAnswerLetter(Cell.white(), Letter.try('A')));
+  grid = Grid.setCell(grid, Row.of(0), Col.of(1), Cell.setAnswerLetter(Cell.white(), Letter.try('B')));
+  grid = Grid.setCell(grid, Row.of(1), Col.of(0), Cell.black());
+  grid = Grid.setCell(grid, Row.of(1), Col.of(1), Cell.black());
+  p = Puzzle.withGrid(p, grid);
+  const word: Word = {
+    key: { startRow: Row.of(0), startCol: Col.of(0), direction: 'across' },
+    number: WordNumber.of(1),
+    length: WordLength.of(2),
+    clue: 'Head clue',
+    nextWord: null,
+  };
+  p = Puzzle.withWords(p, [word]);
+  p = Puzzle.withMetadata(p, Title.of('Title'), Author.of('Author'));
+  return p;
 }
 
 describe('persistenceCodec.ts', () => {
@@ -231,6 +260,109 @@ describe('persistenceCodec.ts', () => {
       expect(blob.gridSize).toBe(state.puzzle.gridSize);
       expect(blob.playerLetters[0]![1]).toBe(Letter.try('B'));
       expect(blob.playerLetters[0]![0]).toBeNull();
+    });
+  });
+
+  describe('serializePlayerSession + parsePlayerSession', () => {
+    it('serializePlayerSession: output JSON has version=1, kind="player-session", and an embedded complete puzzle', () => {
+      const puzzle = makeCompletePuzzle(20);
+      const json = serializePlayerSession(puzzle);
+      const parsed = JSON.parse(json);
+      expect(parsed.version).toBe(1);
+      expect(parsed.kind).toBe('player-session');
+      expect(parsed.puzzle.type).toBe('complete');
+      expect(parsed.puzzle.key).toBe(String(puzzle.key));
+    });
+
+    it('serializePlayerSession: player letters are not serialized (round-trip puzzle has no playerLetter carry-over)', () => {
+      const base = makeCompletePuzzle(21);
+      const withPlayerLetter = Puzzle.withGrid(
+        base,
+        Grid.setCell(
+          base.grid,
+          Row.of(0),
+          Col.of(0),
+          Cell.setPlayerLetter(base.grid[0]![0]!, Letter.try('A')),
+        ),
+      );
+      expect(withPlayerLetter.grid[0]![0]!.playerLetter).toBe(Letter.try('A'));
+
+      const result = parsePlayerSession(serializePlayerSession(withPlayerLetter));
+      expect(result).not.toBeNull();
+      const parsed = result as PuzzleType;
+      for (const row of parsed.grid) {
+        for (const cell of row) {
+          expect(cell.playerLetter).toBeNull();
+        }
+      }
+      expect(parsed.grid[0]![0]!.playerLetter).toBeNull();
+    });
+
+    it('parsePlayerSession: round-trips a Puzzle built via serializePlayerSession (same key, gridSize, word count, title)', () => {
+      const puzzle = makeCompletePuzzle(22);
+      const result = parsePlayerSession(serializePlayerSession(puzzle));
+      expect(result).not.toBeNull();
+      const parsed = result as PuzzleType;
+      expect(parsed.key).toBe(puzzle.key);
+      expect(parsed.gridSize).toBe(puzzle.gridSize);
+      expect(parsed.words).toHaveLength(puzzle.words.length);
+      expect(parsed.title).toBe(puzzle.title);
+    });
+
+    it('parsePlayerSession: returns null on malformed JSON (no warn — codec is silent)', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      expect(parsePlayerSession('not json')).toBeNull();
+      expect(warnSpy).not.toHaveBeenCalled();
+      warnSpy.mockRestore();
+    });
+
+    it('parsePlayerSession: returns null when shape.kind is not "player-session" (no warn)', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const blob = JSON.stringify({ version: 1, kind: 'wrong-kind', puzzle: {} });
+      expect(parsePlayerSession(blob)).toBeNull();
+      expect(warnSpy).not.toHaveBeenCalled();
+      warnSpy.mockRestore();
+    });
+
+    it('parsePlayerSession: returns null when shape.version is not 1 (no warn)', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const blob = JSON.stringify({ version: 2, kind: 'player-session', puzzle: {} });
+      expect(parsePlayerSession(blob)).toBeNull();
+      expect(warnSpy).not.toHaveBeenCalled();
+      warnSpy.mockRestore();
+    });
+
+    it('parsePlayerSession: returns null when the embedded puzzle fails parsePuzzleShape (no warn)', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const blob = JSON.stringify({
+        version: 1,
+        kind: 'player-session',
+        puzzle: {
+          version: 1,
+          type: 'complete',
+          key: 'not-a-uuid',
+          gridSize: 5,
+          title: '',
+          author: '',
+          grid: [],
+          words: [],
+        },
+      });
+      expect(parsePlayerSession(blob)).toBeNull();
+      expect(warnSpy).not.toHaveBeenCalled();
+      warnSpy.mockRestore();
+    });
+
+    it('parsePlayerSession: returns null when the embedded puzzle is incomplete (fileType "incomplete" — no warn)', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const blob = JSON.stringify({
+        version: 1,
+        kind: 'player-session',
+        puzzle: serializeIncompleteShape(makeAllBlackPuzzle(23, 3), []),
+      });
+      expect(parsePlayerSession(blob)).toBeNull();
+      expect(warnSpy).not.toHaveBeenCalled();
+      warnSpy.mockRestore();
     });
   });
 

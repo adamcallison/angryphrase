@@ -6,11 +6,13 @@ import { StubDownloadPort } from '../../fakes/StubDownloadPort';
 import { SeededRng } from '../../fakes/SeededRng';
 import { FakeClock } from '../../fakes/FakeClock';
 import { BuilderState } from '../../../src/builder/state/state';
-import { serializeBuilderSnapshot } from '../../../src/ui/bindings/persistenceCodec';
+import { serializeBuilderSnapshot, serializePlayerSession } from '../../../src/ui/bindings/persistenceCodec';
 import { GridSize } from '../../../src/domain/grid/GridSize';
 import { PuzzleKey } from '../../../src/domain/puzzle/PuzzleKey';
 import { DisplacedClue } from '../../../src/domain/builder/DisplacedClue';
 import { Puzzle } from '../../../src/domain/puzzle/Puzzle';
+import { Title } from '../../../src/domain/puzzle/Title';
+import { Author } from '../../../src/domain/puzzle/Author';
 import { Cell } from '../../../src/domain/grid/Cell';
 import { Grid } from '../../../src/domain/grid/Grid';
 import { Row } from '../../../src/domain/grid/Row';
@@ -48,6 +50,12 @@ class CountingRng implements Rng {
     void n;
     this.count++;
     return 0;
+  }
+}
+
+class SessionFailingStorage extends InMemoryStoragePort {
+  loadPlayerSession(): { kind: 'failed'; error: Error } {
+    return { kind: 'failed', error: new Error('session read failed') };
   }
 }
 
@@ -218,6 +226,132 @@ describe('boot.ts', () => {
     const storage = new InMemoryStoragePort();
     const { blob } = makeBuilderSnapshot('fill', 13);
     storage.saveBuilder(blob);
+
+    const rng = new CountingRng();
+    const deps = makeDeps(rng);
+    createInitialAppState(makePorts(storage), deps);
+
+    expect(rng.count).toBe(0);
+  });
+
+  it('player session blob present → player restored to solving phase with the session puzzle (key, gridSize, title)', () => {
+    const storage = new InMemoryStoragePort();
+    const base = makeCompletePuzzle(21, 3);
+    const puzzle = Puzzle.withMetadata(base, Title.of('Session puzzle'), Author.of('Session author'));
+    storage.savePlayerSession(serializePlayerSession(puzzle));
+
+    const state = createInitialAppState(makePorts(storage), makeDeps(makeRng(22)));
+
+    expect(state.route).toBe('landing');
+    expect(state.player.phase).toBe('solving');
+    if (state.player.phase !== 'solving') throw new Error('expected solving phase');
+    expect(state.player.puzzle.key).toBe(puzzle.key);
+    expect(state.player.puzzle.gridSize).toBe(puzzle.gridSize);
+    expect(state.player.puzzle.title).toBe(puzzle.title);
+  });
+
+  it('player session restored → solving state is pristine (cursor null, checkResult null, anagram null, typingFocusSeq 0)', () => {
+    const storage = new InMemoryStoragePort();
+    const puzzle = makeCompletePuzzle(23, 4);
+    storage.savePlayerSession(serializePlayerSession(puzzle));
+
+    const state = createInitialAppState(makePorts(storage), makeDeps(makeRng(24)));
+
+    expect(state.player.phase).toBe('solving');
+    if (state.player.phase !== 'solving') throw new Error('expected solving phase');
+    expect(state.player.cursor).toBeNull();
+    expect(state.player.checkResult).toBeNull();
+    expect(state.player.anagram).toBeNull();
+    expect(state.player.typingFocusSeq).toBe(0);
+  });
+
+  it('player session restored → builder restore unaffected (snapshot builder still wins its own slot)', () => {
+    const storage = new InMemoryStoragePort();
+    const { blob, state: snapState } = makeBuilderSnapshot('fill', 25, true);
+    storage.saveBuilder(blob);
+    const puzzle = makeCompletePuzzle(26, 3);
+    storage.savePlayerSession(serializePlayerSession(puzzle));
+
+    const state = createInitialAppState(makePorts(storage), makeDeps(makeRng(27)));
+
+    expect(state.builder.puzzle.key).toBe(snapState.puzzle.key);
+    expect(state.builder.mode).toBe('fill');
+    expect(state.builder.displacedClues[0]?.clue).toBe('saved clue');
+    expect(state.player.phase).toBe('solving');
+    if (state.player.phase !== 'solving') throw new Error('expected solving phase');
+    expect(state.player.puzzle.key).toBe(puzzle.key);
+    expect(state.route).toBe('landing');
+  });
+
+  it('player session absent → player stays importScreen', () => {
+    const storage = new InMemoryStoragePort();
+    const { blob, state: snapState } = makeBuilderSnapshot('fill', 28);
+    storage.saveBuilder(blob);
+
+    const state = createInitialAppState(makePorts(storage), makeDeps(makeRng(29)));
+
+    expect(state.player.phase).toBe('import');
+    expect(state.builder.puzzle.key).toBe(snapState.puzzle.key);
+  });
+
+  it('player session corrupt JSON → player importScreen, builder unaffected (silently discarded)', () => {
+    const storage = new InMemoryStoragePort();
+    const { blob, state: snapState } = makeBuilderSnapshot('fill', 30);
+    storage.saveBuilder(blob);
+    storage.savePlayerSession('not valid json');
+
+    const state = createInitialAppState(makePorts(storage), makeDeps(makeRng(31)));
+
+    expect(state.player.phase).toBe('import');
+    expect(state.builder.puzzle.key).toBe(snapState.puzzle.key);
+    expect(state.toasts).toHaveLength(0);
+  });
+
+  it('player session with wrong kind field → player importScreen', () => {
+    const storage = new InMemoryStoragePort();
+    const puzzle = makeCompletePuzzle(32, 3);
+    const parsed = JSON.parse(serializePlayerSession(puzzle));
+    parsed.kind = 'player-progress';
+    storage.savePlayerSession(JSON.stringify(parsed));
+
+    const state = createInitialAppState(makePorts(storage), makeDeps(makeRng(33)));
+
+    expect(state.player.phase).toBe('import');
+  });
+
+  it('player session embedding an incomplete puzzle → player importScreen', () => {
+    const storage = new InMemoryStoragePort();
+    const puzzle = makeCompletePuzzle(34, 3);
+    const embedded = JSON.parse(serializeComplete(puzzle));
+    embedded.type = 'incomplete';
+    embedded.displacedClues = [];
+    storage.savePlayerSession(
+      JSON.stringify({ version: 1, kind: 'player-session', puzzle: embedded }),
+    );
+
+    const state = createInitialAppState(makePorts(storage), makeDeps(makeRng(35)));
+
+    expect(state.player.phase).toBe('import');
+  });
+
+  it('storage loadPlayerSession returns failed → player importScreen (boot silent)', () => {
+    const storage = new SessionFailingStorage();
+    const { blob, state: snapState } = makeBuilderSnapshot('fill', 36);
+    storage.saveBuilder(blob);
+
+    const state = createInitialAppState(makePorts(storage), makeDeps(makeRng(37)));
+
+    expect(state.player.phase).toBe('import');
+    expect(state.builder.puzzle.key).toBe(snapState.puzzle.key);
+    expect(state.toasts).toHaveLength(0);
+  });
+
+  it('session restore draws no rng beyond the builder path (loaded-snapshot + session path: rng.count stays 0)', () => {
+    const storage = new InMemoryStoragePort();
+    const { blob } = makeBuilderSnapshot('fill', 38);
+    storage.saveBuilder(blob);
+    const puzzle = makeCompletePuzzle(39, 3);
+    storage.savePlayerSession(serializePlayerSession(puzzle));
 
     const rng = new CountingRng();
     const deps = makeDeps(rng);

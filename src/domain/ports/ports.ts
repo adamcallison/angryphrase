@@ -12,6 +12,9 @@ export interface StoragePort {
   loadPlayerProgress(key: PuzzleKey): LoadResult<string>;
   savePlayerProgress(key: PuzzleKey, blob: string): Error | null;  // null = success; Error = write failed (silent; appStore warns/toasts)
   clearPlayerProgress(key: PuzzleKey): Error | null;  // null = success; Error = write failed (silent; appStore warns/toasts)
+  loadPlayerSession(): LoadResult<string>;
+  savePlayerSession(blob: string): Error | null;  // null = success; Error = write failed (silent; appStore warns/toasts)
+  clearPlayerSession(): Error | null;             // null = success; Error = write failed (silent; appStore warns/toasts)
 }
 
 export interface DownloadPort {

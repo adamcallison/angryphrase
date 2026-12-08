@@ -2,7 +2,8 @@ import type { StoragePort } from '../../domain/ports/ports';
 import type { BuilderState } from '../../builder/state/state';
 import type { PlayerState } from '../../player/state/state';
 import type { PuzzleKey } from '../../domain/puzzle/PuzzleKey';
-import { serializeBuilderSnapshot, serializePlayerProgress } from './persistenceCodec';
+import type { Puzzle } from '../../domain/puzzle/Puzzle';
+import { serializeBuilderSnapshot, serializePlayerProgress, serializePlayerSession } from './persistenceCodec';
 
 // ----- Scheduler -----
 
@@ -15,6 +16,12 @@ export interface PersistenceScheduler {
   clearBuilder(): void;
   /** Synchronously clear one player's progress AND cancel any pending Player save for that key. */
   clearPlayer(key: PuzzleKey): void;
+  /** Synchronously fire a pending player-progress save immediately (the solving→non-solving exit transition — architecture.md §8). */
+  flushPlayerSave(): void;
+  /** Queue a debounced player-session save (the currently-solving puzzle pointer); latest state wins. 400 ms default. */
+  schedulePlayerSessionSave(puzzle: Puzzle): void;
+  /** Synchronously clear the player-session slot AND cancel any pending session save. */
+  clearPlayerSession(): void;
   /** Synchronously fire any pending saves immediately (used by boot/teardown). */
   flush(): void;
 }
@@ -103,14 +110,33 @@ export function createPersistenceScheduler(
     debounceMs,
   );
 
+  // A failed session write is a player persistence failure: it rides the
+  // existing player save-failure banner path, so it reports as slice 'player'.
+  const session = createSliceScheduler<Puzzle, void>(
+    (puzzle) => {
+      const blob = serializePlayerSession(puzzle);
+      const err = storage.savePlayerSession(blob);
+      onWriteResult('player', err);
+    },
+    () => {
+      const err = storage.clearPlayerSession();
+      onWriteResult('player', err);
+    },
+    debounceMs,
+  );
+
   return {
     scheduleBuilderSave: builder.schedule,
     schedulePlayerSave: player.schedule,
     clearBuilder: () => builder.clear(),
     clearPlayer: player.clear,
+    flushPlayerSave: player.flush,
+    schedulePlayerSessionSave: session.schedule,
+    clearPlayerSession: () => session.clear(),
     flush() {
       builder.flush();
       player.flush();
+      session.flush();
     },
   };
 }

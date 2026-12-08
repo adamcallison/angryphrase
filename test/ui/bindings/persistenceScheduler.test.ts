@@ -294,6 +294,36 @@ describe('persistenceScheduler.ts', () => {
       expect(JSON.parse(saved as string).kind).toBe('player-progress');
     });
 
+    it('createPersistenceScheduler: schedulePlayerSessionSave does NOT save immediately (within 100ms)', () => {
+      const puzzle = makeAllBlackPuzzle(28, 3);
+      scheduler.schedulePlayerSessionSave(puzzle);
+      vi.advanceTimersByTime(100);
+      expect(storage.getPlayerSessionBlob()).toBeNull();
+    });
+
+    it('createPersistenceScheduler: schedulePlayerSessionSave saves after debounce delay (advance timers by 400ms); storage.savePlayerSession called with a player-session blob', () => {
+      const puzzle = makeAllBlackPuzzle(29, 3);
+      scheduler.schedulePlayerSessionSave(puzzle);
+      vi.advanceTimersByTime(400);
+      const blob = storage.getPlayerSessionBlob();
+      expect(blob).not.toBeNull();
+      expect(JSON.parse(blob as string).kind).toBe('player-session');
+    });
+
+    it('createPersistenceScheduler: multiple schedulePlayerSessionSave calls in quick succession coalesce into one save that takes the latest puzzle', () => {
+      const puzzle1 = makeAllBlackPuzzle(30, 3);
+      const puzzle2 = makeAllBlackPuzzle(31, 3);
+      scheduler.schedulePlayerSessionSave(puzzle1);
+      vi.advanceTimersByTime(200);
+      scheduler.schedulePlayerSessionSave(puzzle2);
+      vi.advanceTimersByTime(400);
+      const blob = storage.getPlayerSessionBlob();
+      expect(blob).not.toBeNull();
+      const parsed = JSON.parse(blob as string);
+      expect(parsed.puzzle.key).toBe(String(puzzle2.key));
+      expect(parsed.puzzle.key).not.toBe(String(puzzle1.key));
+    });
+
     it('createPersistenceScheduler: clearBuilder cancels pending Builder save AND calls storage.clearBuilder synchronously', () => {
       const state = makeBuilderState(16);
       scheduler.scheduleBuilderSave(state);
@@ -312,6 +342,20 @@ describe('persistenceScheduler.ts', () => {
       expect(storage.getPlayerProgressMap().get(state.puzzle.key)).toBeUndefined();
       vi.advanceTimersByTime(400);
       expect(storage.getPlayerProgressMap().get(state.puzzle.key)).toBeUndefined();
+    });
+
+    it('createPersistenceScheduler: clearPlayerSession cancels pending session save AND calls storage.clearPlayerSession synchronously', () => {
+      const puzzle1 = makeAllBlackPuzzle(32, 3);
+      const puzzle2 = makeAllBlackPuzzle(33, 3);
+      scheduler.schedulePlayerSessionSave(puzzle1);
+      vi.advanceTimersByTime(400);
+      expect(storage.getPlayerSessionBlob()).not.toBeNull();
+      scheduler.schedulePlayerSessionSave(puzzle2);
+      vi.advanceTimersByTime(200);
+      scheduler.clearPlayerSession();
+      expect(storage.getPlayerSessionBlob()).toBeNull();
+      vi.advanceTimersByTime(400);
+      expect(storage.getPlayerSessionBlob()).toBeNull();
     });
 
     it('createPersistenceScheduler: flush() fires pending saves immediately', () => {
@@ -336,6 +380,42 @@ describe('persistenceScheduler.ts', () => {
       expect(storage.getPlayerProgressMap().size).toBe(0);
     });
 
+    it('createPersistenceScheduler: flush() fires a pending session save immediately', () => {
+      const puzzle = makeAllBlackPuzzle(34, 3);
+      scheduler.schedulePlayerSessionSave(puzzle);
+      scheduler.flush();
+      const blob = storage.getPlayerSessionBlob();
+      expect(blob).not.toBeNull();
+      expect(JSON.parse(blob as string).kind).toBe('player-session');
+      vi.advanceTimersByTime(400);
+      // Still exactly one save.
+      expect(onWriteResult).toHaveBeenCalledTimes(1);
+    });
+
+    it('createPersistenceScheduler: flushPlayerSave fires a pending player save immediately (builder and session slices untouched)', () => {
+      const builderState = makeBuilderState(38);
+      const playerState = makePlayerSolvingState(39);
+      const puzzle = makeAllBlackPuzzle(40, 3);
+      scheduler.scheduleBuilderSave(builderState);
+      scheduler.schedulePlayerSave(playerState);
+      scheduler.schedulePlayerSessionSave(puzzle);
+
+      scheduler.flushPlayerSave();
+
+      const saved = storage.getPlayerProgressMap().get(playerState.puzzle.key);
+      expect(saved).not.toBeUndefined();
+      expect(JSON.parse(saved as string).kind).toBe('player-progress');
+      // The builder and session slices' pending saves stay pending.
+      expect(storage.getBuilderBlob()).toBeNull();
+      expect(storage.getPlayerSessionBlob()).toBeNull();
+
+      vi.advanceTimersByTime(400);
+      // The untouched slices land on their own timers; the flushed save does not double-fire.
+      expect(storage.getBuilderBlob()).not.toBeNull();
+      expect(storage.getPlayerSessionBlob()).not.toBeNull();
+      expect(storage.getPlayerProgressMap().size).toBe(1);
+    });
+
     it('createPersistenceScheduler: reports builder save success via onWriteResult', () => {
       const state = makeBuilderState(20);
       scheduler.scheduleBuilderSave(state);
@@ -352,6 +432,14 @@ describe('persistenceScheduler.ts', () => {
       expect(onWriteResult).toHaveBeenCalledWith('player', null);
     });
 
+    it('createPersistenceScheduler: reports session save success via onWriteResult as slice "player"', () => {
+      const puzzle = makeAllBlackPuzzle(35, 3);
+      scheduler.schedulePlayerSessionSave(puzzle);
+      vi.advanceTimersByTime(400);
+      expect(onWriteResult).toHaveBeenCalledTimes(1);
+      expect(onWriteResult).toHaveBeenCalledWith('player', null);
+    });
+
     it('createPersistenceScheduler: reports failed builder save via onWriteResult', () => {
       const err = new Error('quota');
       storage.nextWriteError = err;
@@ -360,6 +448,16 @@ describe('persistenceScheduler.ts', () => {
       vi.advanceTimersByTime(400);
       expect(onWriteResult).toHaveBeenCalledTimes(1);
       expect(onWriteResult).toHaveBeenCalledWith('builder', err);
+    });
+
+    it('createPersistenceScheduler: reports failed session save via onWriteResult as slice "player"', () => {
+      const err = new Error('quota');
+      storage.nextWriteError = err;
+      const puzzle = makeAllBlackPuzzle(36, 3);
+      scheduler.schedulePlayerSessionSave(puzzle);
+      vi.advanceTimersByTime(400);
+      expect(onWriteResult).toHaveBeenCalledTimes(1);
+      expect(onWriteResult).toHaveBeenCalledWith('player', err);
     });
 
     it('createPersistenceScheduler: does not report when schedulePlayerSave is skipped for phase=import', () => {
@@ -373,6 +471,12 @@ describe('persistenceScheduler.ts', () => {
       scheduler.clearBuilder();
       expect(onWriteResult).toHaveBeenCalledTimes(1);
       expect(onWriteResult).toHaveBeenCalledWith('builder', null);
+    });
+
+    it('createPersistenceScheduler: clearPlayerSession reports success synchronously as slice "player"', () => {
+      scheduler.clearPlayerSession();
+      expect(onWriteResult).toHaveBeenCalledTimes(1);
+      expect(onWriteResult).toHaveBeenCalledWith('player', null);
     });
 
     it('createPersistenceScheduler: reports failed clearPlayer synchronously', () => {

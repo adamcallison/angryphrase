@@ -72,19 +72,38 @@ test('player: wrong letter, check, clear errors', async ({ page }) => {
   await expect(cell(page, 1, 1)).toHaveAccessibleName(/letter R/);
 });
 
-test('player: progress persists across reload via pagehide flush', async ({ page }) => {
+test('player: reload returns directly to the solving state (pagehide flush)', async ({ page }) => {
   await startSolvingFixturePuzzle(page);
 
   await cell(page, 0, 0).click();
   await page.keyboard.type('CAT');
 
   // The pagehide flush is the wiring under test: reload immediately, no waits.
-  // The reload keeps the #/play hash, so the import screen is already up.
+  // The reload keeps the #/play hash, and the persisted player session boots
+  // straight back into the solving screen — no re-import.
   await page.reload();
 
-  await expectImportScreen(page);
-  await importFixturePuzzle(page);
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'E2E Fixture Puzzle', exact: true })
+  ).toBeVisible();
+  await expect(cell(page, 0, 0)).toHaveAccessibleName(/letter C/);
+});
 
+test('player: returning to import clears the session but keeps puzzle progress', async ({ page }) => {
+  await startSolvingFixturePuzzle(page);
+
+  await cell(page, 0, 0).click();
+  await page.keyboard.type('CAT');
+
+  await page.getByRole('button', { name: 'Import New', exact: true }).click();
+  await expectImportScreen(page);
+
+  // The session pointer is gone, so the reload lands on the import screen.
+  await page.reload();
+  await expectImportScreen(page);
+
+  // The keyed progress blob survived the return to import and re-attached.
+  await importFixturePuzzle(page);
   await expect(cell(page, 0, 0)).toHaveAccessibleName(/letter C/);
 });
 

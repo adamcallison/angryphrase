@@ -1,6 +1,7 @@
-import { serializeIncompleteShape, parsePuzzleShape } from '../../domain/format/v1';
+import { serializeIncompleteShape, serializeCompleteShape, parsePuzzleShape } from '../../domain/format/v1';
 import type { BuilderState } from '../../builder/state/state';
 import type { PlayerState } from '../../player/state/state';
+import type { Puzzle } from '../../domain/puzzle/Puzzle';
 import { PuzzleKey } from '../../domain/puzzle/PuzzleKey';
 import type { GridSize } from '../../domain/grid/GridSize';
 import type { Letter } from '../../domain/letter/Letter';
@@ -132,4 +133,40 @@ export function parsePlayerProgress(blob: string): PlayerProgressBlob | null {
   }
 
   return { key, gridSize, playerLetters };
+}
+
+// ----- Player session -----
+
+export function serializePlayerSession(puzzle: Puzzle): string {
+  const wrapper = {
+    version: 1,
+    kind: 'player-session',
+    puzzle: serializeCompleteShape(puzzle),
+  };
+  return JSON.stringify(wrapper);
+}
+
+export function parsePlayerSession(blob: string): Puzzle | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(blob);
+  } catch {
+    return null;
+  }
+
+  if (typeof parsed !== 'object' || parsed === null) {
+    return null;
+  }
+
+  const w = parsed as { kind?: unknown; version?: unknown; puzzle?: unknown };
+  if (w.kind !== 'player-session' || w.version !== 1) return null;
+
+  // The Player only ever enters solving from a complete file; an incomplete
+  // puzzle in a session blob is corruption, rejected whole.
+  const result = parsePuzzleShape(w.puzzle);
+  if (!result.ok || result.fileType !== 'complete') {
+    return null;
+  }
+
+  return result.puzzle;
 }

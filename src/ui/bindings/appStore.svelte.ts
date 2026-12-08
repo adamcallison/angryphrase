@@ -80,7 +80,38 @@ export function createAppStore(
             scheduler.scheduleBuilderSave(state.builder);
           }
           if (state.player !== previousPlayer) {
-            scheduler.schedulePlayerSave(state.player);
+            const player = state.player;
+            // Player persistence policy at the dispatch seam — the same
+            // ownership class as the builder autosave above: a
+            // state-comparison policy, not a DomainEvent kind. Two invariants
+            // hold by construction at this one comparison site, so every
+            // current and future intent that flips the phase is covered
+            // without any reducer emitting a new event:
+            // (1) the session blob exists ⟺ the player slice is solving
+            //     (import-puzzle success enters; import-new-puzzle leaves,
+            //     clearing the session but NOT the keyed progress blob;
+            //     confirm-reset-player is solving→solving, so the session
+            //     stays and only the progress is cleared via its existing
+            //     event);
+            // (2) the progress blob of an exited puzzle reflects the latest
+            //     solving state at the exit dispatch — the pending save is
+            //     flushed synchronously before the session pointer clears, so
+            //     no later schedule or reload can lose it.
+            // A non-solving → non-solving change schedules nothing: a
+            // non-solving doSave is a guarded no-op, so scheduling it has
+            // exactly one observable effect — clobbering a still-pending
+            // solving snapshot.
+            if (player.phase === 'solving') {
+              scheduler.schedulePlayerSave(player);
+              if (previousPlayer.phase !== 'solving') {
+                scheduler.schedulePlayerSessionSave(player.puzzle);
+              }
+            } else if (previousPlayer.phase === 'solving') {
+              // Exit transition: land the last solving snapshot on disk
+              // before the session pointer goes — order matters.
+              scheduler.flushPlayerSave();
+              scheduler.clearPlayerSession();
+            }
           }
           // Compare by route value, not state identity: a navigate that lands
           // on the current route still spreads a fresh state object. The
@@ -201,6 +232,21 @@ export function createAppStore(
     },
     dispatch,
   };
+
+  // Boot progress-load hook: boot.ts restores the solving puzzle from the
+  // session blob; the saved letters re-attach through the same single
+  // construction site the import path uses — the store stays the sole minter
+  // of apply-loaded-progress intents (architecture.md §8). Absent, failed or
+  // corrupt progress leaves the booted solving state pristine. The read is
+  // deliberately from `initial` (a plain value, not the $state cell): it is an
+  // initial-value read by design, and no dispatch has run yet — which is also
+  // why it stays warning-free.
+  if (initial.player.phase === 'solving') {
+    const followup = handleLoadPlayerProgress(initial.player.puzzle.key);
+    if (followup !== null) {
+      dispatch(followup);
+    }
+  }
 
   return store;
 }
