@@ -2,7 +2,10 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, development]
+
+env:
+  DEV_BRANCH: development
 
 permissions:
   contents: read
@@ -10,7 +13,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -18,6 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
 
       - uses: actions/setup-node@v4
         with:
@@ -27,9 +32,47 @@ jobs:
       - run: npm ci
 
       - name: Install Playwright browser
+        if: github.ref == 'refs/heads/main'
         run: npx playwright install chromium --with-deps
 
       - run: npm run ci
+        if: github.ref == 'refs/heads/main'
+
+      - name: Build site (fast path, development push)
+        if: github.ref != 'refs/heads/main'
+        run: npm run build
+
+      - name: Check if dev branch exists
+        id: dev_branch
+        run: |
+          if git ls-remote --exit-code --heads origin "$DEV_BRANCH" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Dev branch '$DEV_BRANCH' found on origin."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Dev branch '$DEV_BRANCH' not found on origin; skipping /dev/ build."
+          fi
+
+      - name: Check out dev branch
+        id: dev_checkout
+        if: steps.dev_branch.outputs.exists == 'true'
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEV_BRANCH }}
+          path: dev-src
+
+      - name: Build and publish dev version
+        if: steps.dev_branch.outputs.exists == 'true' && steps.dev_checkout.outcome == 'success'
+        continue-on-error: true
+        working-directory: dev-src
+        env:
+          APP_BUILD_CHANNEL: development
+        run: |
+          npm ci
+          npm run build
+          mkdir -p ../dist/dev
+          cp -r dist/. ../dist/dev/
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

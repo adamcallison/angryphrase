@@ -23,6 +23,7 @@ export default defineConfig({
   define: {
     __APP_COMMIT_HASH__: JSON.stringify(hash),
     __APP_BUILD_TIME__: JSON.stringify(time),
+    __APP_BUILD_CHANNEL__: JSON.stringify(process.env.APP_BUILD_CHANNEL ?? ''),
   },
   plugins: [
     svelte({

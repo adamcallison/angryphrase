@@ -9,7 +9,7 @@ Two top-level experiences, connected only via puzzle JSON — exported to and im
 
 ## Use it
 
-Hosted on GitHub Pages: **<https://adamcallison.github.io/angryphrase/>**
+Hosted on GitHub Pages: **<https://adamcallison.github.io/angryphrase/>** — latest `main`. A build of the `development` branch is served at **<https://adamcallison.github.io/angryphrase/dev/>**; its version stamp carries an amber `development` label so the two builds are distinguishable at a glance.
 
 Everything runs locally in your browser — puzzles you build and progress you make are stored in that browser's `localStorage`, so nothing leaves your machine. To move a puzzle between devices or share it with someone, use the Builder's export (or Player's import) and pass the JSON file along.
 
@@ -45,7 +45,7 @@ All scripts:
 
 The full local gate (`npm run ci`) needs a one-time `npx playwright install chromium` before its first run.
 
-CI (`.github/workflows/deploy.yml`): install Playwright's chromium, then `npm run ci` on push to `main`, then deploys the `dist/` artifact to GitHub Pages.
+CI (`.github/workflows/deploy.yml`): on push to `main` — install Playwright's chromium, run `npm run ci`, deploy the `dist/` artifact to GitHub Pages. Every deploy also builds the `development` branch into the artifact's `dev/` subfolder (served at `/dev/`); a missing or broken `development` branch is skipped without affecting the main deployment. Pushes to `development` trigger a fast redeploy (build only — the test gate runs only on `main` pushes). Concurrency groups are per-branch, so a `development` push can never cancel a `main` run.
 
 ## Architecture
 
