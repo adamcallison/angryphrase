@@ -21,6 +21,7 @@ import { parsePlayerProgress } from './persistenceCodec';
 export type AppDeps = { rng: Rng; now: () => EpochMs };
 export type AppPorts = { storage: StoragePort; download: DownloadPort; filePick: FilePickPort; urlLoad: UrlLoadPort };
 export type LandingActions = { build(): void; play(): void };
+export type HeaderActions = { home(): void };
 
 export type AppStore = {
   getRoute(): AppState['route'];

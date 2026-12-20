@@ -105,3 +105,13 @@ test('routing: an uncommitted builder draft does not survive a reload (accepted,
   // human-approved behaviour this journey pins as intentional.
   await expect(page.getByLabel('Title')).toHaveValue('');
 });
+
+test('routing: the header icon returns to the landing page', async ({ page }) => {
+  await page.goto('/#/build');
+
+  await page.getByRole('button', { name: 'Back to landing page' }).click();
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'What would you like to do?', exact: true })
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+});
