@@ -6,7 +6,7 @@
   import ToastHost from '../shared/ToastHost.svelte';
   import Modal from '../shared/Modal.svelte';
   import VersionStamp from '../shared/VersionStamp.svelte';
-  import type { AppStore, LandingActions } from '../bindings/appStore.svelte';
+  import type { AppStore, LandingActions, HeaderActions } from '../bindings/appStore.svelte';
   import { createBuilderFacade } from '../bindings/builderFacade';
   import { createPlayerFacade } from '../bindings/playerFacade';
   import { createModalFacade } from '../bindings/modalFacade';
@@ -28,13 +28,15 @@
     play: () => appStore.dispatch({ kind: 'navigate', route: 'play' }),
   };
 
+  const headerActions: HeaderActions = { home: () => appStore.dispatch({ kind: 'navigate', route: 'landing' }) };
+
   const route = $derived(appStore.getRoute());
   const modalVm = $derived(modalFacade.modalVM());
   const toastVms = $derived(toastFacade.toastVMs());
 </script>
 
 <div class="flex min-h-screen flex-col">
-  <Header />
+  <Header actions={headerActions} />
   <main class="flex-1">
     {#if route === 'landing'}
       <Landing actions={landingActions} />

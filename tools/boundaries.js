@@ -105,7 +105,7 @@ export const BOUNDARIES = {
       files: ['src/ui/**/*.ts', 'src/ui/**/*.svelte'],
       ignores: ['src/ui/bindings/**', 'src/ui/app/App.svelte'],
       allowed: { ui: 'value', domain: 'type', uiBindings: 'type' },
-      allowPaths: [],
+      allowPaths: ['src/assets/app-icon.png'],
       bannedPackages: [],
     },
     {
