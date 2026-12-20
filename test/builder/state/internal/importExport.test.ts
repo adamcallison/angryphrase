@@ -19,6 +19,7 @@ import { Row } from '../../../../src/domain/grid/Row';
 import { Col } from '../../../../src/domain/grid/Col';
 import { DisplacedClue } from '../../../../src/domain/builder/DisplacedClue';
 import type { Direction } from '../../../../src/domain/word/Direction';
+import type { SymmetryKind } from '../../../../src/domain/grid/Symmetry';
 import { parsePuzzle, serializeComplete, serializeIncomplete } from '../../../../src/domain/format/v1Json';
 import { CompletenessCheck } from '../../../../src/domain/puzzle/CompletenessCheck';
 import { ChainIndex } from '../../../../src/domain/chain/ChainIndex';
@@ -101,6 +102,23 @@ function validCompleteJson() {
 
 function invalidJson() {
   return JSON.stringify({
+    version: 4,
+    type: 'incomplete',
+    key: VALID_UUID,
+    gridSize: 2,
+    title: 'Title',
+    author: 'Author',
+    grid: [
+      [makeCellJson(false), makeCellJson(false)],
+      [makeCellJson(true), makeCellJson(true)],
+    ],
+    words: [makeWordJson(0, 0, 'across', 2, '')],
+    displacedClues: [],
+  });
+}
+
+function validV3IncompleteJson(symmetries: SymmetryKind[]) {
+  return JSON.stringify({
     version: 3,
     type: 'incomplete',
     key: VALID_UUID,
@@ -113,6 +131,7 @@ function invalidJson() {
     ],
     words: [makeWordJson(0, 0, 'across', 2, '')],
     displacedClues: [],
+    symmetries,
   });
 }
 
@@ -379,6 +398,29 @@ describe('confirm-import-puzzle', () => {
     expect(result.state.displacedClues).toEqual([]);
   });
 
+  it('incomplete import restores the selection', () => {
+    const state = blankState();
+    const json = validV3IncompleteJson(['rot-90', 'mirror-diagonal']);
+    const intent = { target: 'builder' as const, kind: 'confirm-import-puzzle' as const, fileContent: json };
+
+    const result = handleConfirmImportPuzzle(state, intent);
+
+    expect(result.state.symmetries).toEqual(['rot-90', 'mirror-diagonal']);
+  });
+
+  it('complete import yields an empty selection', () => {
+    const state = {
+      ...blankState(),
+      symmetries: ['rot-180'] as SymmetryKind[],
+    };
+    const json = validCompleteJson();
+    const intent = { target: 'builder' as const, kind: 'confirm-import-puzzle' as const, fileContent: json };
+
+    const result = handleConfirmImportPuzzle(state, intent);
+
+    expect(result.state.symmetries).toEqual([]);
+  });
+
 });
 
 describe('export-incomplete', () => {
@@ -406,7 +448,7 @@ describe('export-incomplete', () => {
 
     expect(result.events[0]).toMatchObject({
       kind: 'download',
-      content: serializeIncomplete(state.puzzle, state.displacedClues),
+      content: serializeIncomplete(state.puzzle, state.displacedClues, state.symmetries),
     });
   });
 
@@ -434,8 +476,24 @@ describe('export-incomplete', () => {
     expect(result.events).toHaveLength(1);
     expect(result.events[0]).toMatchObject({
       kind: 'download',
-      content: serializeIncomplete(state.puzzle, state.displacedClues),
+      content: serializeIncomplete(state.puzzle, state.displacedClues, state.symmetries),
     });
+  });
+
+  it('exported incomplete content carries the stored selection', () => {
+    const state = {
+      ...blankState(),
+      symmetries: ['rot-180', 'mirror-vertical'] as SymmetryKind[],
+    };
+    const result = handleExportIncomplete(state);
+
+    expect(result.events).toHaveLength(1);
+    expect(result.events[0]).toMatchObject({ kind: 'download' });
+    const content = (result.events[0] as { kind: 'download'; content: string }).content;
+    const parsed = parsePuzzle(content);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.symmetries).toEqual(['rot-180', 'mirror-vertical']);
   });
 });
 

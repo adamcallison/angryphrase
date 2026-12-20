@@ -9,6 +9,7 @@ import {
   handleChangeGridSize,
   handleConfirmSwitchToDesign,
   handleRequestSwitchToDesign,
+  handleSetSymmetries,
   handleToggleDesignCell,
 } from './internal/designMode';
 import {
@@ -61,6 +62,9 @@ export function reduceBuilder(
 
     case 'change-grid-size':
       return handleChangeGridSize(state, intent);
+
+    case 'set-symmetries':
+      return handleSetSymmetries(state, intent);
 
     case 'request-switch-to-design':
       return handleRequestSwitchToDesign(state);

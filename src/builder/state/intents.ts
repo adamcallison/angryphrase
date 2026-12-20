@@ -2,6 +2,7 @@ import type { CellCoord } from '../../domain/grid/CellCoord';
 import type { GridSize } from '../../domain/grid/GridSize';
 import type { CellSeparator } from '../../domain/grid/CellSeparator';
 import type { CellMarkerAxis } from '../../domain/grid/CellMarker';
+import type { SymmetryKind } from '../../domain/grid/Symmetry';
 import type {
   SelectCellIntent,
   MoveCursorIntent,
@@ -23,6 +24,10 @@ export type BuilderIntent =
   // design
   | { target: 'builder'; kind: 'toggle-design-cell'; cell: CellCoord }
   | { target: 'builder'; kind: 'change-grid-size'; size: GridSize }
+  // the raw user selection, a full-set dumb write (the facade computes the toggle; reducer guards and writes).
+  // The kinds are trusted internal data — the only minter is the facade's fixed button set; the external
+  // gate is the file parser.
+  | { target: 'builder'; kind: 'set-symmetries'; symmetries: SymmetryKind[] }
   // fill — cell selection & cursor
   | ({ target: 'builder' } & SelectCellIntent)
   | ({ target: 'builder' } & MoveCursorIntent)

@@ -31,6 +31,7 @@ import { WordNumber } from '../../../src/domain/word/WordNumber';
 import { WordLength } from '../../../src/domain/word/WordLength';
 import type { Word } from '../../../src/domain/word/Word';
 import { SeededRng } from '../../fakes/SeededRng';
+import type { SymmetryKind } from '../../../src/domain/grid/Symmetry';
 import type { BuilderState as BuilderStateType } from '../../../src/builder/state/state';
 import type { PlayerState as PlayerStateType } from '../../../src/player/state/state';
 import type { Puzzle as PuzzleType } from '../../../src/domain/puzzle/Puzzle';
@@ -144,8 +145,8 @@ describe('persistenceCodec.ts', () => {
       const stringifySpy = vi.spyOn(JSON, 'stringify').mockImplementation((...args) => originalStringify(...args));
       let shapeRef: unknown;
       const originalSerialize = serializeIncompleteShape;
-      const shapeSpy = vi.spyOn(v1, 'serializeIncompleteShape').mockImplementation((p, clues) => {
-        shapeRef = originalSerialize(p, clues);
+      const shapeSpy = vi.spyOn(v1, 'serializeIncompleteShape').mockImplementation((p, clues, symmetries) => {
+        shapeRef = originalSerialize(p, clues, symmetries);
         return shapeRef as object;
       });
       serializeBuilderSnapshot(state);
@@ -161,7 +162,7 @@ describe('persistenceCodec.ts', () => {
       const wrapperObj = {
         version: 1,
         kind: 'builder-snapshot',
-        puzzle: serializeIncompleteShape(puzzle, []),
+        puzzle: serializeIncompleteShape(puzzle, [], []),
         mode: 'design' as const,
       };
       const blob = JSON.stringify(wrapperObj);
@@ -180,7 +181,7 @@ describe('persistenceCodec.ts', () => {
       const state = makeBuilderState(12, { mode: 'fill', puzzle });
       const json = serializeBuilderSnapshot(state);
       const wrapper = JSON.parse(json) as { puzzle: unknown };
-      expect(JSON.stringify(wrapper.puzzle)).toBe(serializeIncomplete(puzzle, []));
+      expect(JSON.stringify(wrapper.puzzle)).toBe(serializeIncomplete(puzzle, [], []));
     });
 
     it('parseBuilderSnapshot: invalid embedded puzzle (rejected by parsePuzzleShape) returns null', () => {
@@ -202,6 +203,26 @@ describe('persistenceCodec.ts', () => {
       expect(parseBuilderSnapshot(blob)).toBeNull();
     });
 
+    it('parseBuilderSnapshot: a snapshot round-trip carries the selection', () => {
+      const selection: SymmetryKind[] = ['rot-180', 'mirror-vertical'];
+      const state = { ...makeBuilderState(16), symmetries: selection };
+      const result = parseBuilderSnapshot(serializeBuilderSnapshot(state));
+      expect(result).not.toBeNull();
+      expect(result?.symmetries).toEqual(['rot-180', 'mirror-vertical']);
+    });
+
+    it('parseBuilderSnapshot: an old-shape blob (v2 embedded puzzle, no symmetries field) restores an empty selection', () => {
+      const state = makeBuilderState(17, { mode: 'fill' });
+      const wrapper = JSON.parse(serializeBuilderSnapshot(state)) as {
+        puzzle: { version?: unknown; symmetries?: unknown };
+      };
+      delete wrapper.puzzle.symmetries;
+      wrapper.puzzle.version = 2;
+      const result = parseBuilderSnapshot(JSON.stringify(wrapper));
+      expect(result).not.toBeNull();
+      expect(result?.symmetries).toEqual([]);
+    });
+
     it('serializeBuilderSnapshot output remains byte-equivalent to a parsePuzzle(serializeIncomplete(...)) round-trip', () => {
       const puzzle = makeAllBlackPuzzle(15, 3);
       const state = makeBuilderState(14, { mode: 'design', puzzle });
@@ -209,7 +230,7 @@ describe('persistenceCodec.ts', () => {
       const expected = JSON.stringify({
         version: 1,
         kind: 'builder-snapshot',
-        puzzle: JSON.parse(serializeIncomplete(puzzle, state.displacedClues)),
+        puzzle: JSON.parse(serializeIncomplete(puzzle, state.displacedClues, state.symmetries)),
         mode: 'design',
       });
       expect(json).toBe(expected);
@@ -358,7 +379,7 @@ describe('persistenceCodec.ts', () => {
       const blob = JSON.stringify({
         version: 1,
         kind: 'player-session',
-        puzzle: serializeIncompleteShape(makeAllBlackPuzzle(23, 3), []),
+        puzzle: serializeIncompleteShape(makeAllBlackPuzzle(23, 3), [], []),
       });
       expect(parsePlayerSession(blob)).toBeNull();
       expect(warnSpy).not.toHaveBeenCalled();
@@ -395,7 +416,7 @@ describe('persistenceCodec.ts', () => {
         blob: JSON.stringify({
           version: 1,
           kind: 'builder-snapshot',
-          puzzle: JSON.parse(serializeIncomplete(makeAllBlackPuzzle(7, 3), [])),
+          puzzle: JSON.parse(serializeIncomplete(makeAllBlackPuzzle(7, 3), [], [])),
           mode: 'invalid',
         }),
       },
@@ -520,7 +541,7 @@ describe('persistenceCodec.ts', () => {
       const blob = JSON.stringify({
         version: 1,
         kind: 'builder-snapshot',
-        puzzle: JSON.parse(serializeIncomplete(makeAllBlackPuzzle(7, 3), [])),
+        puzzle: JSON.parse(serializeIncomplete(makeAllBlackPuzzle(7, 3), [], [])),
         mode: 'invalid',
       });
       expect(parseBuilderSnapshot(blob)).toBeNull();

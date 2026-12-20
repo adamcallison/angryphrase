@@ -13,6 +13,7 @@ function outOfBoundsMessage(g: Grid, row: Row, col: Col): string {
 
 export const Grid: {
   black(size: GridSize): Grid;
+  isAllBlack(g: Grid): boolean;
   cellAt(g: Grid, row: Row, col: Col): Cell;
   setCell(g: Grid, row: Row, col: Col, c: Cell): Grid;
   updateCells(g: Grid, updates: ReadonlyArray<{ row: Row; col: Col; cell: Cell }>): Grid;
@@ -24,6 +25,10 @@ export const Grid: {
     return Array.from({ length: n }, () =>
       Array.from({ length: n }, () => Cell.black())
     );
+  },
+
+  isAllBlack(g: Grid): boolean {
+    return g.every((row) => row.every((c) => c.black));
   },
 
   // Check-by-read: the indexed read is the bounds check (noUncheckedIndexedAccess

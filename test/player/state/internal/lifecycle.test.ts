@@ -113,7 +113,7 @@ describe('handleImportPuzzle', () => {
   });
 
   it('import-puzzle: parse failure → state is phase=import with lastImportReject as the parse-failures fact', () => {
-    const result = handleImportPuzzle({ kind: 'import-puzzle', target: 'player', fileContent: '{\"version\":3}' });
+    const result = handleImportPuzzle({ kind: 'import-puzzle', target: 'player', fileContent: '{\"version\":4}' });
 
     expect(result.state.phase).toBe('import');
     if (result.state.phase !== 'import') throw new Error('expected import');

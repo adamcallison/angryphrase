@@ -1,9 +1,8 @@
 # Builder Symmetry Enforcement — Design
 
 Working material — not part of the live doc set (`architecture.md` + `future_considerations.md`).
-Date: 2026-12-14. Status: **approved for implementation — D1 (all-black guard), version 3, the
-six-kind basis, and the §10 aria-pressed ride-along confirmed by the human, 2026-12-20;
-dispatching in §11 order.**
+Date: 2026-12-14. Status: **implemented 2026-12-20 — all ten §11 tasks landed, whole-change verification
+`npm run ci` fully green; resolution summary in §15.**
 
 ---
 
@@ -558,3 +557,28 @@ knip (all new exports consumed by Tasks 5/8; the full gate runs at integration).
 - Behaviour-preservation spot checks: the no-symmetry toggle parity test (Task 4) and the
   unchanged v1/v2 rejection suite (Task 5) are the proofs that default-state behaviour did
   not move; both must pass without editing any pre-existing test.
+
+---
+
+## 15. Resolution (2026-12-20)
+
+Dispatched in the §11 order (Tasks 3+4 shared one Senior session over `designMode.ts`; Tasks 6+7 ran parallel, file-disjoint; the §10 ride-along landed inside Task 8 as approved). The human's four decision points (D1 all-black guard, D2 none-default, D3 both persistence surfaces via one mechanism, D5 six-kind basis) are live as decided; D4's axis naming and D6's generalised implication/lock rendering are live as specced.
+
+**Deviations from the plan, reviewed and accepted:**
+
+- `Symmetry` represents the six named maps as one symbolic coordinate-expression table shared by `effective`/`apply`/`closure`, not a per-kind switch — one representation, no drift risk between the three functions. Independently verified against a permutation-group reference: all 64 subsets of the six kinds, canonical order, and every closure orbit on a 5×5 grid — 1664 checks, zero mismatches.
+- The anticipated-test-edit list missed three `version: 3` "invalid version" fixture tokens that Task 5 legalized (`v1.test.ts`, `importExport.test.ts`, and one in player `lifecycle.test.ts` — outside Task 5's named files, a direct consequence of the behaviour change). Each moved to `4` with assertions byte-identical.
+- Task 9's placement suggestion was structurally impossible: activating symmetry inside the build-export or autosave journeys contaminates their all-white carve loops (an orbit-expanded second click re-blacks cells the loops expect white), and its cell-label spelling ignored the suite's 1-based grammar. The journey landed standalone with its own reset-and-reload; the reload pin rides the `pagehide` flush, the autosave journey's precedent.
+- Task 3's sequencing note ("boot.ts's literal is Task 6's") left the tree un-typecheckable mid-sequence; the mechanical `symmetries: []` (the D2 default) landed in Task 3, and Task 6 replaced it with `snapshot.symmetries`.
+
+**Deliberate behaviour changes beyond the designed ones: none.** The designed set: the symmetry UI and orbit enforcement; format v3 (the version literal on all newly written exports/snapshots moves 2→3 — byte-level, nothing semantic; v1/v2 remain readable); the six ride-along `aria-pressed` attributes (locator names unchanged).
+
+**Behaviour preservation, proven:** the no-symmetry toggle parity (every pre-existing designMode test green with only mechanical fixture edits, zero assertion changes, plus an explicit both-directions case); the v1/v2 parse freeze (every rejection test unchanged and green; the seven `puzzles/*.json` v2 samples re-verified against the new dispatcher directly — §11's "existing suite covers" was loose, no suite references the directory); the ride-along (full unit and e2e suites passed without a single pre-existing-test edit).
+
+**Files (src):** `domain/grid/Symmetry.ts` (new), `domain/grid/Grid.ts`, `builder/state/{state,intents,reducer}.ts`, `builder/state/internal/{designMode,importExport}.ts`, `domain/format/{v1,v1Json}.ts`, `ui/bindings/{persistenceCodec,boot,builderFacade}.ts`, `ui/bindings/viewmodels/builderVM.ts`, `ui/builder/BuilderToolbar.svelte`. **(test):** `domain/grid/Symmetry.test.ts` (new), `domain/grid/Grid.test.ts`, `builder/state/{state,reducer}.test.ts`, `internal/{designMode,importExport}.test.ts`, `domain/format/v1.test.ts`, `ui/bindings/{persistenceCodec,persistenceScheduler,boot,builderFacade}.test.ts`, player `lifecycle.test.ts` (token edit), `e2e/builder.spec.ts` (one new journey).
+
+**Verification:** per task, `npx vitest run <paths>` + `npx eslint <paths>` + `npm run typecheck`; whole change, `npm run ci` fully green 2026-12-20 — eslint + `madge --circular` + `knip --production` (zero production-dead exports), `svelte-check`, vitest (100 files / 1571 tests), production build, Playwright 18/18.
+
+**Consequence:** the undo round inherits the one-step pre-decision (recorded in `future_considerations.md`); the app now writes format v3; `architecture.md` §3/§7/§8/§9/§10/§11/§12 amended to match the built system.
+
+**Not addressed:** none — every site of §8's call-site table, §6's reducer wiring, §9's three UI surfaces, and §10's ride-along is migrated. The `canChange` gate's inherited fill-mode dead-control quirk (§13 residual 1) is recorded, not widened, as planned.

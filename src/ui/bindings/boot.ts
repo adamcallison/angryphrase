@@ -24,6 +24,7 @@ export function createInitialAppState(ports: AppPorts, deps: AppDeps): AppState 
       puzzle: snapshot.puzzle,
       displacedClues: snapshot.displacedClues,
       mode: snapshot.mode,
+      symmetries: snapshot.symmetries,
       subMode: { kind: 'none' },
       cursor: null,
       typingFocusSeq: 0,

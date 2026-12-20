@@ -22,6 +22,7 @@ import { WordDerivation } from '../../../src/domain/word/WordDerivation';
 import { Numbering } from '../../../src/domain/word/Numbering';
 import { serializeComplete } from '../../../src/domain/format/v1Json';
 import type { Rng } from '../../../src/domain/rng/Rng';
+import type { SymmetryKind } from '../../../src/domain/grid/Symmetry';
 
 function makeRng(seed: number): SeededRng {
   return new SeededRng(seed);
@@ -344,6 +345,25 @@ describe('boot.ts', () => {
     expect(state.player.phase).toBe('import');
     expect(state.builder.puzzle.key).toBe(snapState.puzzle.key);
     expect(state.toasts).toHaveLength(0);
+  });
+
+  it('boot restore wires symmetries from the snapshot', () => {
+    const storage = new InMemoryStoragePort();
+    const selection: SymmetryKind[] = ['rot-180', 'mirror-vertical'];
+    const { blob } = makeBuilderSnapshot('fill', 40);
+    const parsed = JSON.parse(blob);
+    parsed.puzzle.symmetries = selection;
+    storage.saveBuilder(JSON.stringify(parsed));
+
+    const state = createInitialAppState(makePorts(storage), makeDeps(makeRng(41)));
+
+    expect(state.builder.symmetries).toEqual(selection);
+
+    // The corrupt path boots blank, whose selection is empty.
+    const corruptStorage = new InMemoryStoragePort();
+    corruptStorage.saveBuilder('not valid json');
+    const corruptState = createInitialAppState(makePorts(corruptStorage), makeDeps(makeRng(42)));
+    expect(corruptState.builder.symmetries).toEqual([]);
   });
 
   it('session restore draws no rng beyond the builder path (loaded-snapshot + session path: rng.count stays 0)', () => {

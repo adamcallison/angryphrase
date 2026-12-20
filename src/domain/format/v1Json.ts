@@ -1,6 +1,7 @@
 import type { Puzzle } from '../puzzle/Puzzle';
 import type { PuzzleKey } from '../puzzle/PuzzleKey';
 import type { DisplacedClue } from '../builder/DisplacedClue';
+import type { SymmetryKind } from '../grid/Symmetry';
 import {
   parsePuzzleShape,
   serializeIncompleteShape,
@@ -10,7 +11,7 @@ import {
 } from './v1';
 
 type Result =
-  | { ok: true; puzzle: Puzzle; fileType: PuzzleFileType; displacedClues: DisplacedClue[] }
+  | { ok: true; puzzle: Puzzle; fileType: PuzzleFileType; displacedClues: DisplacedClue[]; symmetries: SymmetryKind[] }
   | { ok: false; failures: ParseFailure[] };
 
 export const parsePuzzle = (json: string): Result => {
@@ -24,8 +25,12 @@ export const parsePuzzle = (json: string): Result => {
   return parsePuzzleShape(parsed);
 };
 
-export const serializeIncomplete = (p: Puzzle, displacedClues: DisplacedClue[]): string => {
-  return JSON.stringify(serializeIncompleteShape(p, displacedClues), null, 0);
+export const serializeIncomplete = (
+  p: Puzzle,
+  displacedClues: DisplacedClue[],
+  symmetries: readonly SymmetryKind[],
+): string => {
+  return JSON.stringify(serializeIncompleteShape(p, displacedClues, symmetries), null, 0);
 };
 
 export const serializeComplete = (p: Puzzle): string => {

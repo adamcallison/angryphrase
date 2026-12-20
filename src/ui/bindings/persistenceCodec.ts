@@ -6,6 +6,7 @@ import { PuzzleKey } from '../../domain/puzzle/PuzzleKey';
 import type { GridSize } from '../../domain/grid/GridSize';
 import type { Letter } from '../../domain/letter/Letter';
 import type { DisplacedClue } from '../../domain/builder/DisplacedClue';
+import type { SymmetryKind } from '../../domain/grid/Symmetry';
 
 import { GridSize as GridSizeCtor } from '../../domain/grid/GridSize';
 import { Letter as LetterCtor } from '../../domain/letter/Letter';
@@ -16,13 +17,14 @@ export type BuilderSnapshot = {
   puzzle: BuilderState['puzzle'];
   displacedClues: DisplacedClue[];
   mode: BuilderState['mode'];
+  symmetries: SymmetryKind[];
 };
 
 export function serializeBuilderSnapshot(state: BuilderState): string {
   const wrapper = {
     version: 1,
     kind: 'builder-snapshot',
-    puzzle: serializeIncompleteShape(state.puzzle, state.displacedClues),
+    puzzle: serializeIncompleteShape(state.puzzle, state.displacedClues, state.symmetries),
     mode: state.mode,
   };
   return JSON.stringify(wrapper);
@@ -58,6 +60,7 @@ export function parseBuilderSnapshot(blob: string): BuilderSnapshot | null {
     puzzle: result.puzzle,
     displacedClues: result.displacedClues,
     mode,
+    symmetries: result.symmetries,
   };
 }
 

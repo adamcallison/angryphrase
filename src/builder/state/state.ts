@@ -1,5 +1,6 @@
 import type { GridSize } from '../../domain/grid/GridSize';
 import type { Cursor } from '../../domain/grid/Cursor';
+import type { SymmetryKind } from '../../domain/grid/Symmetry';
 import { Puzzle } from '../../domain/puzzle/Puzzle';
 import type { PuzzleKey } from '../../domain/puzzle/PuzzleKey';
 import type { DisplacedClue } from '../../domain/builder/DisplacedClue';
@@ -17,6 +18,7 @@ export type BuilderState = {
   puzzle: Puzzle;
   displacedClues: DisplacedClue[];
   mode: BuilderMode;
+  symmetries: SymmetryKind[];   // the raw user selection — NOT the effective set
   subMode: BuilderSubMode;
   cursor: Cursor;
   typingFocusSeq: number;
@@ -31,6 +33,7 @@ export const BuilderState: {
       puzzle: Puzzle.blank(size, key),
       displacedClues: [],
       mode: 'design',
+      symmetries: [],
       subMode: { kind: 'none' },
       cursor: null,
       typingFocusSeq: 0,

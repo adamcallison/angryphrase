@@ -11,6 +11,8 @@ import { Author } from '../../domain/puzzle/Author';
 import { CellMarker } from '../../domain/grid/CellMarker';
 import type { CellMarkerAxis } from '../../domain/grid/CellMarker';
 import type { CellSeparator } from '../../domain/grid/CellSeparator';
+import { Symmetry } from '../../domain/grid/Symmetry';
+import type { SymmetryKind } from '../../domain/grid/Symmetry';
 import type { WordKey } from '../../domain/word/WordKey';
 import type { DisplacedClueId } from '../../domain/builder/DisplacedClueId';
 import { createGridActions } from './gridActions';
@@ -23,6 +25,7 @@ export type BuilderToolbarActions = {
   requestSwitchToDesign(): void;
   changeGridSize(size: number): boolean;
   setMarker(axis: CellMarkerAxis, separator: CellSeparator): void;
+  toggleSymmetry(kind: SymmetryKind): void;
   exportIncomplete(): void;
   exportComplete(): void;
   requestResetBuilder(): void;
@@ -110,6 +113,17 @@ export function createBuilderFacade(appStore: AppStore): BuilderFacade {
       const current = CellMarker.read(cell.marker, axis);
       const newSeparator = current === separator ? 'none' : separator;
       d({ kind: 'set-marker', axis, separator: newSeparator });
+    },
+    toggleSymmetry(kind: SymmetryKind) {
+      const raw = appStore.getBuilder().symmetries;
+      // The lock predicate the VM renders: the rest of the selection still
+      // generates the kind, so toggling it cannot change the group. The
+      // control is disabled; this is the defensive backstop.
+      if (Symmetry.effective(raw.filter((k) => k !== kind)).includes(kind)) {
+        return;
+      }
+      const next = raw.includes(kind) ? raw.filter((k) => k !== kind) : [...raw, kind];
+      d({ kind: 'set-symmetries', symmetries: next });
     },
     exportIncomplete() {
       d({ kind: 'export-incomplete' });

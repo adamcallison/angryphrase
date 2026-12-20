@@ -139,6 +139,66 @@ test('builder: autosave survives reload via pagehide flush', async ({ page }) =>
   await expect(page.getByLabel('Title')).toHaveValue('Persisted');
 });
 
+test('builder: symmetry enforcement persists and locks', async ({ page }) => {
+  await page.goto('/#/build');
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Build a puzzle', exact: true })
+  ).toBeVisible();
+
+  // The fresh 15×15 canvas is all-black, so the symmetry gate is open. Turn
+  // on 180°, then pin the orbit expansion to accessible names only: one
+  // design-mode click on (0,0) turns its 180° partner (14,14) white too.
+  await page.getByRole('button', { name: '180°', exact: true }).click();
+  await expect(page.getByRole('button', { name: '180°', exact: true, pressed: true })).toBeVisible();
+
+  await cell(page, 0, 0).click();
+  await expect(cell(page, 0, 0)).toHaveAccessibleName(/empty/);
+  await expect(cell(page, 14, 14)).toHaveAccessibleName(/empty/);
+
+  // Whites exist, so the all-black gate closes: 90° is disabled and the row
+  // explains why. Blankness ignores carved whites, so the grid-size control's
+  // copy-identical hint stays hidden — this row renders the only match.
+  await expect(page.getByRole('button', { name: '90°', exact: true })).toBeDisabled();
+  await expect(page.getByText('Disabled — clear the grid first.', { exact: true })).toBeVisible();
+
+  // The reset guard fires only on non-blank content, and blankness ignores
+  // carved whites — one typed letter makes the guarded flow real. A lone
+  // white cell is in no run and takes no cursor, so first give (0,0) an
+  // across neighbour: the 180° orbit carves (0,1) and (14,13) together.
+  await cell(page, 0, 1).click();
+  await expect(cell(page, 0, 1)).toHaveAccessibleName(/empty/);
+  await page.getByRole('button', { name: 'Fill', exact: true }).click();
+  await cell(page, 0, 0).click();
+  await page.keyboard.type('A');
+  await expect(cell(page, 0, 0)).toHaveAccessibleName(/letter A/);
+
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Reset builder?' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Reset', exact: true }).click();
+
+  // Fresh canvas: all-black again with no active symmetry.
+  await expect(cell(page, 0, 0)).toHaveAccessibleName(/blocked/);
+  await expect(cell(page, 14, 14)).toHaveAccessibleName(/blocked/);
+  await expect(page.getByRole('button', { name: '180°', exact: true, pressed: false })).toBeVisible();
+
+  // 90° implies 180°: both read pressed, but the implied 180° control is
+  // locked — removing it would not change the generated group.
+  await page.getByRole('button', { name: '90°', exact: true }).click();
+  await expect(page.getByRole('button', { name: '90°', exact: true, pressed: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: '180°', exact: true, pressed: true })).toBeDisabled();
+
+  // No wait: the pagehide flush is the persistence wiring under test. The
+  // selection rides the builder snapshot (format v3 embedded field), so the
+  // pressed/locked pair survives the reload.
+  await page.reload();
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Build a puzzle', exact: true })
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: '90°', exact: true, pressed: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '180°', exact: true, pressed: true })).toBeDisabled();
+});
+
 test('builder: export incomplete, re-import over content via confirm modal', async (
   { page },
   testInfo

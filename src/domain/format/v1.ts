@@ -22,6 +22,8 @@ import { ChainMarker } from '../chain/ChainMarker';
 import { Letter } from '../letter/Letter';
 import type { DisplacedClue } from '../builder/DisplacedClue';
 import { DisplacedClueId } from '../builder/DisplacedClueId';
+import { Symmetry } from '../grid/Symmetry';
+import type { SymmetryKind } from '../grid/Symmetry';
 
 export type PuzzleFileType = 'incomplete' | 'complete';
 
@@ -93,6 +95,9 @@ const TOP_LEVEL_KEYS = new Set<string>([
   'grid',
   'words',
 ]);
+// v3 rides the incomplete shape with `symmetries`; v1/v2 keep rejecting it as
+// an unknown top-level field (each path passes its own allowed-key set).
+const V3_TOP_LEVEL_KEYS = new Set<string>([...TOP_LEVEL_KEYS, 'symmetries']);
 const CELL_KEYS = new Set<string>([
   'black',
   'puzzleLetter',
@@ -162,11 +167,49 @@ function unknownKeys(obj: Record<string, unknown>, allowed: Set<string>): string
   return Object.keys(obj).filter((key) => !allowed.has(key));
 }
 
-function validateTopLevelExtras(parsed: Record<string, unknown>, failures: ParseFailure[]): void {
-  const keys = unknownKeys(parsed, TOP_LEVEL_KEYS).filter((key) => key !== 'displacedClues');
+function validateTopLevelExtras(
+  parsed: Record<string, unknown>,
+  allowedKeys: Set<string>,
+  failures: ParseFailure[],
+): void {
+  const keys = unknownKeys(parsed, allowedKeys).filter((key) => key !== 'displacedClues');
   for (const key of keys) {
     failures.push({ message: `Unknown top-level field "${key}".` });
   }
+}
+
+// v3's symmetries field: required on incomplete (the displacedClues precedent —
+// the app always writes it, possibly []), forbidden on complete (enforced by
+// the caller). Strict duplicates, order preserved, empty selection valid.
+function validateSymmetries(
+  symmetries: unknown,
+  failures: ParseFailure[],
+): SymmetryKind[] | null {
+  if (!Array.isArray(symmetries)) {
+    failures.push({ message: 'symmetries is malformed.' });
+    return null;
+  }
+
+  const result: SymmetryKind[] = [];
+  const seen = new Set<SymmetryKind>();
+  let ok = true;
+
+  for (const entry of symmetries) {
+    if (!Symmetry.isKind(entry)) {
+      failures.push({ message: 'symmetries is malformed.' });
+      ok = false;
+      continue;
+    }
+    if (seen.has(entry)) {
+      failures.push({ message: `Duplicate symmetry kind: "${entry}".` });
+      ok = false;
+      continue;
+    }
+    seen.add(entry);
+    result.push(entry);
+  }
+
+  return ok ? result : null;
 }
 
 function validateGrid(
@@ -578,24 +621,24 @@ function normalizeV1ChainBoundaries(grid: Grid, words: Word[]): Grid {
   return g;
 }
 
-export const parsePuzzleShape = (
-  parsed: unknown,
-):
-  | { ok: true; puzzle: Puzzle; fileType: PuzzleFileType; displacedClues: DisplacedClue[] }
-  | { ok: false; failures: ParseFailure[] } => {
-  const failures: ParseFailure[] = [];
+type ShapeResult =
+  | { ok: true; puzzle: Puzzle; fileType: PuzzleFileType; displacedClues: DisplacedClue[]; symmetries: SymmetryKind[] }
+  | { ok: false; failures: ParseFailure[] };
 
-  if (!isPlainObject(parsed)) {
-    failures.push({ message: 'File is not a valid JSON object.' });
-    return { ok: false, failures };
-  }
+type PuzzleHeader = {
+  fileType: PuzzleFileType;
+  puzzleKey: PuzzleKey;
+  gridSize: GridSize;
+  title: string;
+  author: string;
+};
 
-  validateTopLevelExtras(parsed, failures);
-
-  if (parsed.version !== 1 && parsed.version !== 2) {
-    failures.push({ message: 'Unknown or missing version.' });
-  }
-
+// Header scalars shared by every accepted version: type, key, gridSize,
+// title/author, and the complete-file displacedClues exclusion.
+function validateHeader(
+  parsed: Record<string, unknown>,
+  failures: ParseFailure[],
+): PuzzleHeader | null {
   const fileType = parsed.type;
   if (fileType !== 'incomplete' && fileType !== 'complete') {
     failures.push({ message: 'Unknown or missing file type.' });
@@ -631,21 +674,41 @@ export const parsePuzzleShape = (
     typeof titleRaw !== 'string' ||
     typeof authorRaw !== 'string'
   ) {
-    return { ok: false, failures };
+    return null;
   }
+
+  return {
+    fileType,
+    puzzleKey,
+    gridSize,
+    title: titleRaw,
+    author: authorRaw,
+  };
+}
+
+// The shared orchestration below the header: grid/word validation, derivation,
+// cross-checks, numbering, chain/clue validation, displacedClues (incomplete
+// only), and puzzle construction. The v1 boundary normalization conditional
+// predates the v3 split and stays untouched.
+function parseCore(
+  parsed: Record<string, unknown>,
+  header: PuzzleHeader,
+  failures: ParseFailure[],
+): { puzzle: Puzzle; displacedClues: DisplacedClue[] } | null {
+  const { fileType, puzzleKey, gridSize, title, author } = header;
 
   const cells = validateGrid(parsed.grid, Number(gridSize), fileType, failures);
   const parsedWords = validateWords(parsed.words, Number(gridSize), failures);
 
   if (cells === null || parsedWords === null) {
-    return { ok: false, failures };
+    return null;
   }
 
   let grid = buildDomainGrid(cells);
   const derivedWords = WordDerivation.derive(grid);
 
   if (!crossCheckWords(parsedWords, derivedWords, failures)) {
-    return { ok: false, failures };
+    return null;
   }
 
   const domainWordsRaw: DerivedWord[] = buildDomainWords(parsedWords);
@@ -659,7 +722,7 @@ export const parsePuzzleShape = (
     fileType === 'incomplete' ? validateDisplacedClues(parsed.displacedClues, failures) : [];
 
   if (failures.length > 0) {
-    return { ok: false, failures };
+    return null;
   }
 
   if (parsed.version === 1) {
@@ -671,8 +734,8 @@ export const parsePuzzleShape = (
     gridSize,
     grid,
     words: numberedWords,
-    title: Title.of(titleRaw),
-    author: Author.of(authorRaw),
+    title: Title.of(title),
+    author: Author.of(author),
   };
 
   const displacedClues: DisplacedClue[] =
@@ -682,13 +745,103 @@ export const parsePuzzleShape = (
       direction: d.direction,
     })) ?? [];
 
-  return { ok: true, puzzle, fileType, displacedClues };
+  return { puzzle, displacedClues };
+}
+
+// The v1/v2 path, byte-identical to the pre-v3 parser: symmetries stays an
+// unknown top-level field here, and the ok branch reports the v1/v2
+// compatibility convention `symmetries: []`.
+function parseLegacyShape(parsed: Record<string, unknown>): ShapeResult {
+  const failures: ParseFailure[] = [];
+
+  validateTopLevelExtras(parsed, TOP_LEVEL_KEYS, failures);
+
+  if (parsed.version !== 1 && parsed.version !== 2) {
+    failures.push({ message: 'Unknown or missing version.' });
+  }
+
+  const header = validateHeader(parsed, failures);
+  if (header === null) {
+    return { ok: false, failures };
+  }
+
+  const core = parseCore(parsed, header, failures);
+  if (core === null) {
+    return { ok: false, failures };
+  }
+
+  return {
+    ok: true,
+    puzzle: core.puzzle,
+    fileType: header.fileType,
+    displacedClues: core.displacedClues,
+    symmetries: [],
+  };
+}
+
+// The v3 path: its own parse run over the same sub-validators and shared
+// header/core orchestration, differing only in the top-level key set (gains
+// `symmetries`) and the symmetries rules — required on incomplete, forbidden
+// on complete.
+function parseV3Shape(parsed: Record<string, unknown>): ShapeResult {
+  const failures: ParseFailure[] = [];
+
+  validateTopLevelExtras(parsed, V3_TOP_LEVEL_KEYS, failures);
+
+  const header = validateHeader(parsed, failures);
+
+  if (header?.fileType === 'complete' && 'symmetries' in parsed) {
+    failures.push({ message: 'Complete puzzles must not include symmetries.' });
+  }
+
+  if (header === null) {
+    return { ok: false, failures };
+  }
+
+  const symmetries =
+    header.fileType === 'incomplete' ? validateSymmetries(parsed.symmetries, failures) : [];
+  if (symmetries === null) {
+    return { ok: false, failures };
+  }
+
+  const core = parseCore(parsed, header, failures);
+  if (core === null) {
+    return { ok: false, failures };
+  }
+
+  return {
+    ok: true,
+    puzzle: core.puzzle,
+    fileType: header.fileType,
+    displacedClues: core.displacedClues,
+    symmetries,
+  };
+}
+
+export const parsePuzzleShape = (
+  parsed: unknown,
+):
+  | { ok: true; puzzle: Puzzle; fileType: PuzzleFileType; displacedClues: DisplacedClue[]; symmetries: SymmetryKind[] }
+  | { ok: false; failures: ParseFailure[] } => {
+  const failures: ParseFailure[] = [];
+
+  if (!isPlainObject(parsed)) {
+    failures.push({ message: 'File is not a valid JSON object.' });
+    return { ok: false, failures };
+  }
+
+  if (parsed.version === 3) {
+    return parseV3Shape(parsed);
+  }
+
+  return parseLegacyShape(parsed);
 };
 
 function buildSerializedOutput(
   p: Puzzle,
   type: PuzzleFileType,
   displacedClues: DisplacedClue[],
+  symmetries: readonly SymmetryKind[],
 ) {
   const size = Number(p.gridSize);
   const grid: unknown[][] = p.grid.map((row) =>
@@ -716,7 +869,7 @@ function buildSerializedOutput(
   }));
 
   return {
-    version: 2,
+    version: 3,
     type,
     key: p.key,
     gridSize: size,
@@ -729,15 +882,22 @@ function buildSerializedOutput(
       clue: d.clue,
       direction: d.direction,
     })),
+    symmetries: [...symmetries],
   };
 }
 
-export const serializeIncompleteShape = (p: Puzzle, displacedClues: DisplacedClue[]): object => {
-  return buildSerializedOutput(p, 'incomplete', displacedClues);
+export const serializeIncompleteShape = (
+  p: Puzzle,
+  displacedClues: DisplacedClue[],
+  symmetries: readonly SymmetryKind[],
+): object => {
+  return buildSerializedOutput(p, 'incomplete', displacedClues, symmetries);
 };
 
 export const serializeCompleteShape = (p: Puzzle): object => {
-  const { displacedClues: omitted, ...rest } = buildSerializedOutput(p, 'complete', []);
-  void omitted;
+  const { displacedClues: omittedClues, symmetries: omittedSymmetries, ...rest } =
+    buildSerializedOutput(p, 'complete', [], []);
+  void omittedClues;
+  void omittedSymmetries;
   return rest;
 };
