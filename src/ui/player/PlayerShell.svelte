@@ -22,7 +22,7 @@
 </script>
 
 {#if vm.phase === 'import'}
-  <ImportScreen importError={vm.importError} pick={playerFacade.pickFile} actions={playerFacade.actions.importScreen} />
+  <ImportScreen importError={vm.importError} pick={playerFacade.pickFile} bundledChoices={playerFacade.bundledChoices()} actions={playerFacade.actions.importScreen} />
 {:else}
   <TwoColumnShell>
     {#snippet header()}

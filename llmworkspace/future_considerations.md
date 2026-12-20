@@ -41,7 +41,6 @@ Both canvas-config controls — `GridSizeControl` and the symmetry row — deriv
 
 
 - **Undo/redo.** The pure-reducer + intent dispatch model suits a snapshot stack: reducers are not reversible, but storing past `BuilderState`/`PlayerState` snapshots and popping on undo is. Strict immutability makes snapshots cheap via structural sharing. The drafting↔undo interplay is pre-decided — see the "Undo" section below.
-- **Sample puzzle bundling.** The `puzzles/*.json` files already show the canonical format (version 2); `domain/format/parsePuzzle` would be the only entry point.
 - **Foreign puzzle formats** (`.puz`, `.xd`, `.jpz`). Explicitly unsupported; if added, a sibling to `domain/format/` producing the same `Puzzle` type.
 
 ## Undo (not started; pre-decisions on record)

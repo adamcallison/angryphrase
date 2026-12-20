@@ -5,7 +5,7 @@ A client-only web app for building and solving cryptic-style crossword puzzles. 
 Two top-level experiences, connected only via puzzle JSON — exported to and imported from your file system, or (Player side) fetched from a URL you supply:
 
 - **Builder** — design a grid (2–25 square, black cells, word separators), type answers, edit clues, link words into clue chains, and export the puzzle as JSON (incomplete or complete — complete exports are gated by a completeness check).
-- **Player** — import a completed puzzle (file picker, drag-and-drop, or a URL to its JSON) and solve it with an anagram helper, check your answers, and clear errors. Progress autosaves per puzzle. URL import is subject to the browser's cross-site rules: the host serving the JSON must permit cross-site reads (same-site hosting and CORS-enabled hosts like `raw.githubusercontent.com` work; a plain web server without CORS headers will be rejected by the browser).
+- **Player** — import a completed puzzle (file picker, drag-and-drop, a URL to its JSON, or one of the bundled sample puzzles shipped inside the app) and solve it with an anagram helper, check your answers, and clear errors. Progress autosaves per puzzle. URL import is subject to the browser's cross-site rules: the host serving the JSON must permit cross-site reads (same-site hosting and CORS-enabled hosts like `raw.githubusercontent.com` work; a plain web server without CORS headers will be rejected by the browser). Bundled puzzles are inlined at build time — no network request is involved.
 
 ## Use it
 
@@ -17,7 +17,7 @@ Quick tour:
 
 1. Pick **Build** or **Play** on the landing page.
 2. **Build** — design the grid (click cells to toggle black squares, resize while blank), type answers and clues, link clues into chains ("See 5 Down"), then export. *Export Complete* only works once every white cell is filled and every chain-head clue is set; incomplete work exports as an `.json` file you can re-import later.
-3. **Play** — import a completed puzzle file and solve. Your letters autosave per puzzle; re-importing the same file restores your progress. *Check* reports how you're doing (a result banner, no cell colouring) and enables *Clear Errors*; the anagram helper scrambles the letters you've typed, and *Reset* clears your progress for that puzzle.
+3. **Play** — import a completed puzzle file, load one from a URL, or pick a bundled sample puzzle from the import screen, and solve. Your letters autosave per puzzle; re-importing the same file restores your progress. *Check* reports how you're doing (a result banner, no cell colouring) and enables *Clear Errors*; the anagram helper scrambles the letters you've typed, and *Reset* clears your progress for that puzzle.
 
 ## Stack
 
@@ -77,7 +77,7 @@ Full map: [`llmworkspace/architecture.md`](llmworkspace/architecture.md) — the
 
 JSON, `version: 3` (v1/v2 files still parse; v3 adds the incomplete-only `symmetries` field — the Builder's active symmetry selection, required on incomplete files, forbidden on complete ones). Two types: `incomplete` (Builder work-in-progress, may also carry displaced clues and the symmetry selection) and `complete` (every white cell filled, chain-head clues set, non-head clues empty). Parsing is strict: unknown fields, out-of-range sizes, invalid chains, and non-head clue text all fail with a human-readable error list.
 
-Sample puzzles in [`puzzles/`](puzzles/) — `version: 2`, `type: 'complete'` files (remaining v2; v1/v2 stay readable), kept as a record of the format.
+Sample puzzles in [`src/assets/included_puzzles/`](src/assets/included_puzzles/) — `version: 3`, `type: 'complete'` files, matching the version the app writes (for complete puzzles a v3 file is shape-identical to v2 — the only difference is the version value; the v3-only `symmetries` field is forbidden on complete files, so none carries it). They are kept as a record of the format **and** bundled into the app: the Player's import screen offers them for play, collected at build time via Vite's `import.meta.glob` (raw text inlined into the single-file artifact — no network request). The directory lives inside `src/` — everything the artifact ships comes from `src/`. Dropping a new complete puzzle JSON into the directory adds it to the bundle automatically.
 
 ## License
 

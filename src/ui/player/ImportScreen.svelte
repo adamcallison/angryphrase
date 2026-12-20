@@ -1,14 +1,17 @@
 <script lang="ts">
   import FilePicker from '../shared/FilePicker.svelte';
   import type { PlayerImportScreenActions } from '../bindings/playerFacade';
+  import type { BundledChoiceVM } from '../bindings/viewmodels/bundledChoicesVM';
 
   let {
     importError,
     pick,
+    bundledChoices,
     actions,
   }: {
     importError: string | null;
     pick: () => Promise<string | null>;
+    bundledChoices: BundledChoiceVM[];
     actions: PlayerImportScreenActions;
   } = $props();
 
@@ -32,6 +35,18 @@
     } finally {
       urlPending = false;
     }
+  }
+
+  // Same §7 Drafts idiom as urlDraft, minus pending: the bundled load is
+  // synchronous. The draft initialises once and dies on unmount; the list
+  // is static for the app's lifetime, so there is no resync effect.
+  // svelte-ignore state_referenced_locally
+  let bundledDraft = $state(bundledChoices[0]?.id ?? '');
+
+  function onBundledSubmit(e: SubmitEvent): void {
+    e.preventDefault();
+    if (bundledDraft === '') return;
+    actions.loadBundledPuzzle(bundledDraft);
   }
 </script>
 
@@ -58,6 +73,26 @@
       </button>
     </div>
   </form>
+  {#if bundledChoices.length > 0}
+    <form onsubmit={onBundledSubmit} class="flex flex-col items-center gap-2">
+      <label for="bundled-puzzle" class="text-sm text-gray-700">…or play a bundled puzzle</label>
+      <div class="flex items-center gap-2">
+        <select
+          id="bundled-puzzle"
+          class="rounded border border-gray-300 px-2 py-1 text-sm focus-ring"
+          value={bundledDraft}
+          onchange={(e) => {
+            bundledDraft = e.currentTarget.value;
+          }}
+        >
+          {#each bundledChoices as choice (choice.id)}
+            <option value={choice.id}>{choice.title}</option>
+          {/each}
+        </select>
+        <button type="submit" class="btn btn-md btn-secondary">Play bundled puzzle</button>
+      </div>
+    </form>
+  {/if}
   {#if importError !== null}
     <div role="alert" class="rounded border border-danger-border bg-danger-soft px-4 py-3 text-sm text-danger-soft-text">
       {importError}

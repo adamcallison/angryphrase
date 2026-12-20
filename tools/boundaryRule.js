@@ -380,6 +380,26 @@ const noLayerImports = {
         if (source.type !== 'Literal' || typeof source.value !== 'string') return;
         check(node, source.value, false, true);
       },
+      CallExpression(node) {
+        const callee = node.callee;
+        if (callee.type !== 'MemberExpression' || callee.computed) return;
+        const object = /** @type {import('estree').Expression | import('estree').Super} */ (
+          callee.object
+        );
+        if (object.type !== 'MetaProperty') return;
+        if (
+          object.meta.name !== 'import' ||
+          object.property.name !== 'meta'
+        ) return;
+        const property = /** @type {import('estree').Expression | import('estree').PrivateIdentifier} */ (
+          callee.property
+        );
+        if (property.type !== 'Identifier' || property.name !== 'glob') return;
+        const first = node.arguments[0];
+        if (!first) return;
+        if (first.type !== 'Literal' || typeof first.value !== 'string') return;
+        check(node, first.value, false, false);
+      },
     };
   },
 };
