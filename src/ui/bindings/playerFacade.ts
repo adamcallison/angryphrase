@@ -8,6 +8,9 @@ import type { WordKey } from '../../domain/word/WordKey';
 import { createGridActions } from './gridActions';
 import { createFilePickActions } from './filePickActions';
 import { createUrlLoadActions } from './urlLoadActions';
+import { collectBundledPuzzleFiles, parseBundledPuzzles } from './bundledPuzzles';
+import { deriveBundledChoices } from './viewmodels/bundledChoicesVM';
+import type { BundledChoiceVM } from './viewmodels/bundledChoicesVM';
 
 export type { PlayerShellVM };
 
@@ -36,6 +39,7 @@ export type PlayerImportScreenActions = {
   importPuzzle(fileContent: string): void;
   importDroppedFile(file: File): void;
   importFromUrl(url: string): Promise<void>;
+  loadBundledPuzzle(id: string): void;
 };
 
 export type PlayerAnagramActions = {
@@ -49,6 +53,7 @@ export type PlayerFacade = {
   playerShellVM(): PlayerShellVM;
   saveBannerVM(): SaveBannerVM | null;
   pickFile(): Promise<string | null>;
+  bundledChoices(): BundledChoiceVM[];
   actions: {
     toolbar: PlayerToolbarActions;
     grid: PlayerGridActions;
@@ -77,6 +82,8 @@ export function createPlayerFacade(appStore: AppStore): PlayerFacade {
     (intent) => appStore.dispatch(intent),
     (text) => d({ kind: 'import-puzzle', fileContent: text }),
   );
+
+  const bundled = parseBundledPuzzles(collectBundledPuzzleFiles());
 
   const toolbar: PlayerToolbarActions = {
     check() {
@@ -124,6 +131,14 @@ export function createPlayerFacade(appStore: AppStore): PlayerFacade {
     async importFromUrl(url: string) {
       await urlLoad.loadUrl(url);
     },
+    loadBundledPuzzle(id: string) {
+      const entry = bundled.find((b) => b.id === id);
+      if (entry === undefined) {
+        console.warn(`playerFacade: no bundled puzzle with id "${id}"`);
+        return;
+      }
+      d({ kind: 'import-puzzle', fileContent: entry.fileContent });
+    },
   };
 
   const anagram: PlayerAnagramActions = {
@@ -148,6 +163,9 @@ export function createPlayerFacade(appStore: AppStore): PlayerFacade {
     },
     async pickFile() {
       return filePick.pickFile();
+    },
+    bundledChoices() {
+      return deriveBundledChoices(bundled);
     },
     actions: { toolbar, grid, cluePanel, importScreen, anagram },
   };

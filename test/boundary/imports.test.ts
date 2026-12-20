@@ -239,6 +239,27 @@ const fixtures: {
 		expectError: true,
 		expectRule: 'local/no-layer-imports'
 	},
+	{
+		description: 'src/domain/foo.ts: FORBIDDEN — import.meta.glob of src/assets/included_puzzles/**',
+		filename: 'src/domain/foo.ts',
+		code: "const x = import.meta.glob('../assets/included_puzzles/*.json', { query: '?raw', import: 'default', eager: true });",
+		expectError: true,
+		expectRule: 'local/no-layer-imports'
+	},
+	{
+		description: 'src/ui/bindings/foo.ts: FORBIDDEN — import.meta.glob outside any area',
+		filename: 'src/ui/bindings/foo.ts',
+		code: "const x = import.meta.glob('../../../tools/*.js', { query: '?raw', import: 'default', eager: true });",
+		expectError: true,
+		expectRule: 'local/no-layer-imports'
+	},
+	{
+		description: 'src/ui/foo.ts: FORBIDDEN — import.meta.glob of src/assets/included_puzzles/** (layer not granted)',
+		filename: 'src/ui/foo.ts',
+		code: "const x = import.meta.glob('../assets/included_puzzles/*.json', { query: '?raw', import: 'default', eager: true });",
+		expectError: true,
+		expectRule: 'local/no-layer-imports'
+	},
 
 	// ALLOWED
 	{
@@ -293,6 +314,12 @@ const fixtures: {
 		description: 'src/ui/bindings/foo.ts: ALLOWED — import src/builder/state/**',
 		filename: 'src/ui/bindings/foo.ts',
 		code: 'import x from "../../builder/state/state"',
+		expectError: false
+	},
+	{
+		description: 'src/ui/bindings/bundledPuzzles.ts: ALLOWED — import.meta.glob of src/assets/included_puzzles/**',
+		filename: 'src/ui/bindings/bundledPuzzles.ts',
+		code: "const x = import.meta.glob('../../assets/included_puzzles/*.json', { query: '?raw', import: 'default', eager: true });",
 		expectError: false
 	},
 	{

@@ -486,6 +486,42 @@ describe('playerFacade.ts', () => {
     warnSpy.mockRestore();
   });
 
+  it('playerFacade: bundledChoices() lists the bundled puzzles', () => {
+    const choices = playerFacade.bundledChoices();
+
+    expect(choices.length).toBeGreaterThan(0);
+    const ids = choices.map((c) => c.id);
+    expect([...ids].sort()).toEqual(ids);
+    for (const choice of choices) {
+      expect(choice.id.endsWith('.json')).toBe(true);
+    }
+  });
+
+  it('playerFacade: loadBundledPuzzle dispatches import-puzzle with the bundled content', () => {
+    const choices = playerFacade.bundledChoices();
+    const first = choices[0];
+    if (first === undefined) throw new Error('expected at least one bundled choice');
+
+    playerFacade.actions.importScreen.loadBundledPuzzle(first.id);
+
+    const player = store.getPlayer();
+    expect(player.phase).toBe('solving');
+    const vm = playerFacade.playerShellVM();
+    if (vm.phase !== 'solving') throw new Error('unreachable');
+    expect(vm.title).toBe(first.title);
+  });
+
+  it('playerFacade: loadBundledPuzzle with an unknown id is a no-op', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const before = store.getPlayer();
+
+    playerFacade.actions.importScreen.loadBundledPuzzle('no-such-puzzle.json');
+
+    expect(store.getPlayer().phase).toBe('import');
+    expect(store.getPlayer()).toEqual(before);
+    warnSpy.mockRestore();
+  });
+
   it('playerFacade: saveBannerVM() returns null while the player save health flag is unset', () => {
     expect(playerFacade.saveBannerVM()).toBeNull();
   });

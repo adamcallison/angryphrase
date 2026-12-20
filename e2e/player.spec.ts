@@ -122,6 +122,26 @@ test('player: URL import', async ({ page }) => {
   ).toBeVisible();
 });
 
+test('player: bundled puzzle chooser', async ({ page }) => {
+  await page.goto('/#/play');
+  await expectImportScreen(page);
+
+  // Role-and-name pins both the select semantics and the label association
+  // (the suite's precedent: the URL journey getByLabel's the same "…"
+  // ellipsis). Options of a closed native select are never "visible", so
+  // membership is asserted by count.
+  const select = page.getByRole('combobox', { name: '…or play a bundled puzzle', exact: true });
+  await expect(select.getByRole('option', { name: 'Puzzle 6', exact: true })).toHaveCount(1);
+  await select.selectOption({ label: 'Puzzle 6' });
+
+  await page.getByRole('button', { name: 'Play bundled puzzle' }).click();
+
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Puzzle 6', exact: true })
+  ).toBeVisible();
+  await expect(page.getByRole('grid')).toBeVisible();
+});
+
 test('player: anagram helper round trip', async ({ page }) => {
   await startSolvingFixturePuzzle(page);
 
