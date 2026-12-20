@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { BuilderToolbarActions } from '../bindings/builderFacade';
   import type { BuilderToolbarVM } from '../bindings/viewmodels/builderVM';
+  import type { SymmetryKind } from '../../domain/grid/Symmetry';
   import FilePicker from '../shared/FilePicker.svelte';
   import GridSizeControl from './GridSizeControl.svelte';
 
@@ -28,6 +29,14 @@
     { axis: 'bottom', separator: 'hyphen', label: 'Hyphen bottom' },
   ];
 
+  const symmetryButtons: { kind: SymmetryKind; label: string }[] = [
+    { kind: 'rot-180', label: '180°' },
+    { kind: 'rot-90', label: '90°' },
+    { kind: 'mirror-horizontal', label: 'Horizontal mirror' },
+    { kind: 'mirror-vertical', label: 'Vertical mirror' },
+    { kind: 'mirror-diagonal', label: 'Diagonal mirror' },
+    { kind: 'mirror-anti-diagonal', label: 'Anti-diagonal mirror' },
+  ];
 
 </script>
 
@@ -72,6 +81,7 @@
     <button
       type="button"
       class="btn btn-sm {vm.mode === 'design' ? 'btn-primary' : 'btn-secondary'}"
+      aria-pressed={vm.mode === 'design'}
       onclick={() => actions.requestSwitchToDesign()}
     >
       Design
@@ -79,6 +89,7 @@
     <button
       type="button"
       class="btn btn-sm {vm.mode === 'fill' ? 'btn-primary' : 'btn-secondary'}"
+      aria-pressed={vm.mode === 'fill'}
       onclick={() => actions.switchToFill()}
     >
       Fill
@@ -94,6 +105,25 @@
     onCommit={(n) => actions.changeGridSize(n)}
   />
 
+  <!-- Symmetry -->
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="text-sm text-gray-700">Symmetry:</span>
+    {#each symmetryButtons as b}
+      <button
+        type="button"
+        disabled={!vm.symmetry.canChange || vm.symmetry.locked.includes(b.kind)}
+        class="btn btn-sm {vm.symmetry.active.includes(b.kind) ? 'btn-primary' : 'btn-secondary'}"
+        aria-pressed={vm.symmetry.active.includes(b.kind)}
+        onclick={() => actions.toggleSymmetry(b.kind)}
+      >
+        {b.label}
+      </button>
+    {/each}
+    {#if !vm.symmetry.canChange}
+      <span class="text-xs text-gray-500">Disabled — clear the grid first.</span>
+    {/if}
+  </div>
+
   <!-- Marker toolbar -->
   <div class="flex flex-wrap items-center gap-2">
     <span class="text-sm text-gray-700">Markers:</span>
@@ -102,6 +132,7 @@
         type="button"
         disabled={!vm.cellSelected}
         class="btn btn-sm {vm.markerFlags[axis] === separator ? 'btn-primary' : 'btn-secondary'}"
+        aria-pressed={vm.markerFlags[axis] === separator}
         onclick={() => actions.setMarker(axis, separator)}
       >
         {label}

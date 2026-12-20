@@ -14,6 +14,7 @@ import { Letter } from '../../../src/domain/letter/Letter';
 import { Puzzle } from '../../../src/domain/puzzle/Puzzle';
 import { Cell } from '../../../src/domain/grid/Cell';
 import { Grid } from '../../../src/domain/grid/Grid';
+import type { SymmetryKind } from '../../../src/domain/grid/Symmetry';
 import { WordDerivation } from '../../../src/domain/word/WordDerivation';
 import { Numbering } from '../../../src/domain/word/Numbering';
 import { Title } from '../../../src/domain/puzzle/Title';
@@ -381,6 +382,139 @@ describe('builderFacade.ts', () => {
 
       expect(() => builderFacade.actions.toolbar.requestImportPuzzle(fileContent)).not.toThrow();
       expect(builderFacade.builderShellVM().toolbar.gridSizeInput).toBe(2);
+    });
+  });
+
+  describe('symmetry controls', () => {
+    // The suite's default fixture carves a white canvas, but symmetry
+    // selection only takes on the all-black grid the fresh boot state
+    // mints — these tests work from a fresh blank builder.
+    function makeAllBlackFacade(): { store: AppStore; facade: BuilderFacade } {
+      const freshStore = createAppStore(
+        AppState.blank(GridSize.of(15), PuzzleKey.generate(makeRng(7))),
+        { rng: makeRng(8), now: () => fakeClock.now() },
+        makePorts(),
+      );
+      const facade = createBuilderFacade(freshStore);
+      freshStore.dispatch({ kind: 'navigate', route: 'build' });
+      return { store: freshStore, facade };
+    }
+
+    function setSymmetries(facade: BuilderFacade, symmetries: SymmetryKind[]): void {
+      facade.dispatch({ target: 'builder', kind: 'set-symmetries', symmetries });
+    }
+
+    it('VM active is the generated group: 180° reads pressed under rot-90', () => {
+      const { facade } = makeAllBlackFacade();
+      setSymmetries(facade, ['rot-90']);
+
+      expect(facade.builderShellVM().toolbar.symmetry.active).toEqual(['rot-180', 'rot-90']);
+    });
+
+    it('VM active is the generated group: all six read pressed under horizontal + diagonal', () => {
+      const { facade } = makeAllBlackFacade();
+      setSymmetries(facade, ['mirror-horizontal', 'mirror-diagonal']);
+
+      expect(facade.builderShellVM().toolbar.symmetry.active).toEqual([
+        'rot-180',
+        'rot-90',
+        'mirror-horizontal',
+        'mirror-vertical',
+        'mirror-diagonal',
+        'mirror-anti-diagonal',
+      ]);
+    });
+
+    it('VM canChange is the all-black fact', () => {
+      // The suite's default white canvas already fails the all-black gate.
+      expect(builderFacade.builderShellVM().toolbar.symmetry.canChange).toBe(false);
+
+      const { store, facade } = makeAllBlackFacade();
+      expect(facade.builderShellVM().toolbar.symmetry.canChange).toBe(true);
+
+      facade.actions.grid.clickCell(0, 0);
+      expect(Grid.isAllBlack(store.getBuilder().puzzle.grid)).toBe(false);
+      expect(facade.builderShellVM().toolbar.symmetry.canChange).toBe(false);
+    });
+
+    it('VM locked: only 180° is locked under rot-90 alone', () => {
+      const { facade } = makeAllBlackFacade();
+      setSymmetries(facade, ['rot-90']);
+
+      expect(facade.builderShellVM().toolbar.symmetry.locked).toEqual(['rot-180']);
+    });
+
+    it('VM locked: the four unclicked kinds are locked under horizontal + diagonal', () => {
+      const { facade } = makeAllBlackFacade();
+      setSymmetries(facade, ['mirror-horizontal', 'mirror-diagonal']);
+
+      expect(facade.builderShellVM().toolbar.symmetry.locked).toEqual([
+        'rot-180',
+        'rot-90',
+        'mirror-vertical',
+        'mirror-anti-diagonal',
+      ]);
+    });
+
+    it('VM locked: a lone selected kind is never locked', () => {
+      const { facade } = makeAllBlackFacade();
+      setSymmetries(facade, ['rot-180']);
+      expect(facade.builderShellVM().toolbar.symmetry.locked).toEqual([]);
+
+      setSymmetries(facade, ['mirror-diagonal']);
+      expect(facade.builderShellVM().toolbar.symmetry.locked).toEqual([]);
+    });
+
+    it('toggleSymmetry adds an absent kind to the raw selection', () => {
+      const { store, facade } = makeAllBlackFacade();
+      setSymmetries(facade, ['rot-180']);
+      const dispatchSpy = vi.spyOn(store, 'dispatch');
+
+      facade.actions.toolbar.toggleSymmetry('mirror-vertical');
+
+      expect(dispatchSpy).toHaveBeenCalledTimes(1);
+      expect(dispatchSpy).toHaveBeenCalledWith({
+        target: 'builder',
+        kind: 'set-symmetries',
+        symmetries: ['rot-180', 'mirror-vertical'],
+      });
+      expect(store.getBuilder().symmetries).toEqual(['rot-180', 'mirror-vertical']);
+      dispatchSpy.mockRestore();
+    });
+
+    it("toggleSymmetry removes a present kind, preserving the rest's order", () => {
+      const { store, facade } = makeAllBlackFacade();
+      setSymmetries(facade, ['mirror-horizontal', 'rot-180', 'mirror-diagonal']);
+
+      facade.actions.toolbar.toggleSymmetry('mirror-horizontal');
+
+      expect(store.getBuilder().symmetries).toEqual(['rot-180', 'mirror-diagonal']);
+    });
+
+    it('toggling a locked kind is a no-op — no dispatch: removing rot-180 under rot-90', () => {
+      const { store, facade } = makeAllBlackFacade();
+      setSymmetries(facade, ['rot-90']);
+      const before = store.getBuilder();
+      const dispatchSpy = vi.spyOn(store, 'dispatch');
+
+      facade.actions.toolbar.toggleSymmetry('rot-180');
+
+      expect(dispatchSpy).not.toHaveBeenCalled();
+      expect(store.getBuilder()).toBe(before);
+      dispatchSpy.mockRestore();
+    });
+
+    it('toggling a locked kind is a no-op — no dispatch: adding mirror-vertical under horizontal + diagonal', () => {
+      const { store, facade } = makeAllBlackFacade();
+      setSymmetries(facade, ['mirror-horizontal', 'mirror-diagonal']);
+      const before = store.getBuilder();
+      const dispatchSpy = vi.spyOn(store, 'dispatch');
+
+      facade.actions.toolbar.toggleSymmetry('mirror-vertical');
+
+      expect(dispatchSpy).not.toHaveBeenCalled();
+      expect(store.getBuilder()).toBe(before);
+      dispatchSpy.mockRestore();
     });
   });
 

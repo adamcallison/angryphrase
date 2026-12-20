@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { handleChangeGridSize, handleConfirmSwitchToDesign, handleRequestSwitchToDesign, handleToggleDesignCell } from '../../../../src/builder/state/internal/designMode';
+import { handleChangeGridSize, handleConfirmSwitchToDesign, handleRequestSwitchToDesign, handleSetSymmetries, handleToggleDesignCell } from '../../../../src/builder/state/internal/designMode';
+import type { SymmetryKind } from '../../../../src/domain/grid/Symmetry';
 import { BuilderState } from '../../../../src/builder/state/state';
 import { Puzzle } from '../../../../src/domain/puzzle/Puzzle';
 import { PuzzleKey } from '../../../../src/domain/puzzle/PuzzleKey';
@@ -60,7 +61,12 @@ function gridWithBlacks(grid: Grid, cells: [number, number][]): Grid {
   return g;
 }
 
-function designState(size: GridSize, blackCells: [number, number][], words: Word[] = []) {
+function designState(
+  size: GridSize,
+  blackCells: [number, number][],
+  words: Word[] = [],
+  symmetries: SymmetryKind[] = [],
+) {
   const grid = gridWithBlacks(whiteGrid(size), blackCells);
   const puzzle = Puzzle.withWords(
     Puzzle.withGrid(Puzzle.blank(size, PuzzleKey.generate(new SeededRng(2))), grid),
@@ -70,6 +76,7 @@ function designState(size: GridSize, blackCells: [number, number][], words: Word
     puzzle,
     displacedClues: [],
     mode: 'design' as const,
+    symmetries,
     subMode: { kind: 'none' as const },
     cursor: null,
     typingFocusSeq: 0,
@@ -243,6 +250,198 @@ describe('toggle-design-cell', () => {
     expect(Grid.cellAt(reconciled, Row.of(0), Col.of(2)).black).toBe(true);
     expect(Grid.cellAt(reconciled, Row.of(0), Col.of(1)).marker.right).toBe('space');
     expect(Grid.cellAt(reconciled, Row.of(0), Col.of(1)).marker.bottom).toBe('none');
+  });
+
+  it('empty active set degenerates to the single-cell toggle (parity)', () => {
+    const size = GridSize.of(5);
+    const state = designState(size, [], [], []);
+
+    const afterBlack = handleToggleDesignCell(state, { target: 'builder', kind: 'toggle-design-cell', cell: cell(state.puzzle.grid, 0, 1) }, rng);
+    expect(Grid.cellAt(afterBlack.state.puzzle.grid, Row.of(0), Col.of(1)).black).toBe(true);
+    expect(Grid.cellAt(afterBlack.state.puzzle.grid, Row.of(0), Col.of(0)).black).toBe(false);
+    expect(Grid.cellAt(afterBlack.state.puzzle.grid, Row.of(4), Col.of(4)).black).toBe(false);
+    expect(afterBlack.events).toEqual([]);
+
+    const afterWhite = handleToggleDesignCell(afterBlack.state, { target: 'builder', kind: 'toggle-design-cell', cell: cell(afterBlack.state.puzzle.grid, 0, 1) }, rng);
+    expect(afterWhite.state.puzzle.grid).toEqual(state.puzzle.grid);
+    expect(afterWhite.events).toEqual([]);
+  });
+
+  it("rot-180 click sets the partner cell to the clicked cell's new filledness (black→white)", () => {
+    const size = GridSize.of(5);
+    const state = designState(size, [[0, 0], [4, 4]], [], ['rot-180']);
+
+    const result = handleToggleDesignCell(state, { target: 'builder', kind: 'toggle-design-cell', cell: cell(state.puzzle.grid, 0, 0) }, rng);
+
+    expect(Grid.cellAt(result.state.puzzle.grid, Row.of(0), Col.of(0)).black).toBe(false);
+    expect(Grid.cellAt(result.state.puzzle.grid, Row.of(4), Col.of(4)).black).toBe(false);
+  });
+
+  it("rot-180 click sets the partner cell to the clicked cell's new filledness (white→black)", () => {
+    const size = GridSize.of(5);
+    const state = designState(size, [], [], ['rot-180']);
+
+    const result = handleToggleDesignCell(state, { target: 'builder', kind: 'toggle-design-cell', cell: cell(state.puzzle.grid, 0, 0) }, rng);
+
+    expect(Grid.cellAt(result.state.puzzle.grid, Row.of(0), Col.of(0)).black).toBe(true);
+    expect(Grid.cellAt(result.state.puzzle.grid, Row.of(4), Col.of(4)).black).toBe(true);
+  });
+
+  it('an orbit cell already in the target state is untouched (letter and marker survive)', () => {
+    const size = GridSize.of(5);
+    const letter = Letter.try('Q')!;
+    const marker = CellMarker.write(CellMarker.EMPTY, 'right', 'hyphen');
+    const partnerCell = Cell.setMarker(Cell.setAnswerLetter(Cell.white(), letter), marker);
+    const base = designState(size, [[0, 0]], [], ['rot-180']);
+    const grid = Grid.setCell(base.puzzle.grid, Row.of(4), Col.of(4), partnerCell);
+    const state = { ...base, puzzle: Puzzle.withGrid(base.puzzle, grid) };
+
+    const result = handleToggleDesignCell(state, { target: 'builder', kind: 'toggle-design-cell', cell: cell(state.puzzle.grid, 0, 0) }, rng);
+
+    expect(Grid.cellAt(result.state.puzzle.grid, Row.of(0), Col.of(0)).black).toBe(false);
+    const survived = Grid.cellAt(result.state.puzzle.grid, Row.of(4), Col.of(4));
+    expect(survived.black).toBe(false);
+    expect(survived.answerLetter).toBe(letter);
+    expect(survived.marker.right).toBe('hyphen');
+    expect(survived).toBe(partnerCell);
+    expect(result.state.puzzle.grid[4]).toBe(state.puzzle.grid[4]);
+  });
+
+  it("a changed orbit cell's content is erased (parity with single-cell semantics)", () => {
+    const size = GridSize.of(5);
+    const letter = Letter.try('Q')!;
+    const marker = CellMarker.write(CellMarker.EMPTY, 'right', 'hyphen');
+    const partnerCell = Cell.setMarker(Cell.setAnswerLetter(Cell.white(), letter), marker);
+    const base = designState(size, [], [], ['rot-180']);
+    const grid = Grid.setCell(base.puzzle.grid, Row.of(4), Col.of(4), partnerCell);
+    const state = { ...base, puzzle: Puzzle.withGrid(base.puzzle, grid) };
+
+    const result = handleToggleDesignCell(state, { target: 'builder', kind: 'toggle-design-cell', cell: cell(state.puzzle.grid, 0, 0) }, rng);
+
+    expect(Grid.cellAt(result.state.puzzle.grid, Row.of(0), Col.of(0))).toEqual(Cell.black());
+    expect(Grid.cellAt(result.state.puzzle.grid, Row.of(4), Col.of(4))).toEqual(Cell.black());
+  });
+
+  it('rot-90 click produces the 4-cell orbit', () => {
+    const size = GridSize.of(5);
+    const state = designState(size, [], [], ['rot-90']);
+
+    const result = handleToggleDesignCell(state, { target: 'builder', kind: 'toggle-design-cell', cell: cell(state.puzzle.grid, 0, 1) }, rng);
+
+    for (const [r, c] of [[0, 1], [3, 0], [4, 3], [1, 4]] as [number, number][]) {
+      expect(Grid.cellAt(result.state.puzzle.grid, Row.of(r), Col.of(c)).black).toBe(true);
+    }
+    expect(Grid.cellAt(result.state.puzzle.grid, Row.of(0), Col.of(0)).black).toBe(false);
+  });
+
+  it('reconciliation events are emitted exactly once for a multi-cell orbit that destroys a word', () => {
+    // Row 3 (the middle row) is the only white run: a length-7 across word.
+    // The rot-180 orbit of (3,4) is {(3,4),(3,2)} — two cells of that word.
+    const size = GridSize.of(7);
+    const blackCells: [number, number][] = [];
+    for (let r = 0; r < 7; r++) {
+      for (let c = 0; c < 7; c++) {
+        if (r !== 3) blackCells.push([r, c]);
+      }
+    }
+    const state = designState(size, blackCells, [word(3, 0, 'across', 1, 7, 'A clue')], ['rot-180']);
+
+    const result = handleToggleDesignCell(state, { target: 'builder', kind: 'toggle-design-cell', cell: cell(state.puzzle.grid, 3, 4) }, rng);
+
+    expect(Grid.cellAt(result.state.puzzle.grid, Row.of(3), Col.of(2)).black).toBe(true);
+    expect(Grid.cellAt(result.state.puzzle.grid, Row.of(3), Col.of(4)).black).toBe(true);
+    expect(result.events).toHaveLength(1);
+    expect(result.events[0]).toEqual({
+      kind: 'toast',
+      toastKind: 'info',
+      reason: { code: 'word-reconciled', number: 1, direction: 'across', change: 'shortened' },
+    });
+  });
+
+  it('one intent → one state: the multi-cell write is a single dispatch (no per-cell intents)', () => {
+    // Same orbit shape as the previous case: a per-cell facade loop would run
+    // reconcile once per orbit cell and emit the shortened toast twice (once
+    // per intermediate grid); one dispatch emits it exactly once.
+    const size = GridSize.of(7);
+    const blackCells: [number, number][] = [];
+    for (let r = 0; r < 7; r++) {
+      for (let c = 0; c < 7; c++) {
+        if (r !== 3) blackCells.push([r, c]);
+      }
+    }
+    const state = designState(size, blackCells, [word(3, 0, 'across', 1, 7, 'A clue')], ['rot-180']);
+
+    const result = handleToggleDesignCell(state, { target: 'builder', kind: 'toggle-design-cell', cell: cell(state.puzzle.grid, 3, 4) }, rng);
+
+    expect(result.events.filter((e) => e.kind === 'toast')).toHaveLength(1);
+    expect(result.state.symmetries).toEqual(['rot-180']);
+    expect(result.state.displacedClues).toEqual([]);
+  });
+});
+
+describe('set-symmetries', () => {
+  it('set-symmetries writes the set in design mode on an all-black grid', () => {
+    const state = blankState();
+
+    const result = handleSetSymmetries(state, {
+      target: 'builder',
+      kind: 'set-symmetries',
+      symmetries: ['rot-180'],
+    });
+
+    expect(result.state.symmetries).toEqual(['rot-180']);
+    expect(result.state).not.toBe(state);
+    expect(result.events).toEqual([]);
+  });
+
+  it('set-symmetries is a no-op in fill mode', () => {
+    const state = { ...blankState(), mode: 'fill' as const };
+
+    const result = handleSetSymmetries(state, {
+      target: 'builder',
+      kind: 'set-symmetries',
+      symmetries: ['rot-180'],
+    });
+
+    expect(result.state).toEqual(state);
+    expect(result.events).toEqual([]);
+  });
+
+  it('set-symmetries is a no-op when any cell is white', () => {
+    const preSelected: SymmetryKind[] = ['rot-180'];
+    const base = blankState();
+    const state = {
+      ...base,
+      symmetries: preSelected,
+      puzzle: Puzzle.withGrid(base.puzzle, whiteGrid(GridSize.DEFAULT)),
+    };
+
+    const result = handleSetSymmetries(state, {
+      target: 'builder',
+      kind: 'set-symmetries',
+      symmetries: [],
+    });
+
+    expect(result.state).toEqual(state);
+    expect(result.events).toEqual([]);
+  });
+
+  it('set-symmetries leaves cursor and subMode untouched on success', () => {
+    const state = {
+      ...blankState(),
+      subMode: { kind: 'join' as const, source: key(0, 0, 'across') },
+      cursor: { row: Row.of(2), col: Col.of(3), direction: 'down' as const },
+    };
+
+    const result = handleSetSymmetries(state, {
+      target: 'builder',
+      kind: 'set-symmetries',
+      symmetries: ['mirror-horizontal', 'rot-90'],
+    });
+
+    expect(result.state.symmetries).toEqual(['mirror-horizontal', 'rot-90']);
+    expect(result.state.subMode).toEqual(state.subMode);
+    expect(result.state.cursor).toEqual(state.cursor);
   });
 });
 

@@ -3,6 +3,8 @@ import type { BuilderMode } from '../../../builder/state/state';
 import { Grid } from '../../../domain/grid/Grid';
 import { GridSize } from '../../../domain/grid/GridSize';
 import { CellMarker } from '../../../domain/grid/CellMarker';
+import { Symmetry } from '../../../domain/grid/Symmetry';
+import type { SymmetryKind } from '../../../domain/grid/Symmetry';
 import {
   CompletenessCheck,
   type CompletenessViolation,
@@ -62,6 +64,11 @@ export type BuilderToolbarVM = {
   canExportComplete: boolean;
   violationSummary: Array<{ count: number; label: string }>;
   violationAnnouncement: string;
+  symmetry: {
+    active: SymmetryKind[];    // Symmetry.effective(state.symmetries) — the generated group's named kinds; drives pressed-state
+    canChange: boolean;        // Grid.isAllBlack(state.puzzle.grid) — the D1 gate
+    locked: SymmetryKind[];    // kinds whose toggle would not change the generated group — drives per-control disable
+  };
 };
 
 type DisplacedClueEntryVM = {
@@ -90,6 +97,26 @@ export type BuilderShellVM = {
   author: string;
 };
 
+// The full basis for the lock derivation — Symmetry keeps its canonical
+// order table private, and the list is derivation-local chrome.
+const SYMMETRY_KINDS: readonly SymmetryKind[] = [
+  'rot-180',
+  'rot-90',
+  'mirror-horizontal',
+  'mirror-vertical',
+  'mirror-diagonal',
+  'mirror-anti-diagonal',
+];
+
+// One generalised rule covering both directions: a kind is locked when the
+// rest of the raw selection still generates it (removal would not shrink
+// the group; addition of an already-generated kind would not grow it).
+function lockedSymmetries(raw: readonly SymmetryKind[]): SymmetryKind[] {
+  return SYMMETRY_KINDS.filter((kind) =>
+    Symmetry.effective(raw.filter((k) => k !== kind)).includes(kind),
+  );
+}
+
 function deriveBuilderToolbarVM(state: BuilderState): BuilderToolbarVM {
   const isBlank = BuilderState.isBlank(state);
   const markerFlags = state.cursor
@@ -109,6 +136,11 @@ function deriveBuilderToolbarVM(state: BuilderState): BuilderToolbarVM {
     canExportComplete: violations.length === 0,
     violationSummary: summary,
     violationAnnouncement: summary.map((item) => item.label).join('; '),
+    symmetry: {
+      active: Symmetry.effective(state.symmetries),
+      canChange: Grid.isAllBlack(state.puzzle.grid),
+      locked: lockedSymmetries(state.symmetries),
+    },
   };
 }
 

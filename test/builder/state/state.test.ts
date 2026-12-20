@@ -22,6 +22,13 @@ describe('BuilderState', () => {
     expect(state.displacedClues).toEqual([]);
   });
 
+  it('blank mints an empty symmetries selection', () => {
+    const rng = new SeededRng(7);
+    const state = BuilderState.blank(GridSize.DEFAULT, PuzzleKey.generate(rng));
+
+    expect(state.symmetries).toEqual([]);
+  });
+
   it('blank() initializes typingFocusSeq to 0', () => {
     const rng = new SeededRng(6);
     const state = BuilderState.blank(GridSize.DEFAULT, PuzzleKey.generate(rng));

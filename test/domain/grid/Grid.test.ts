@@ -33,6 +33,39 @@ describe('Grid', () => {
     expect(large[0]).toHaveLength(25);
   });
 
+  it('isAllBlack is true for Grid.black(size)', () => {
+    expect(Grid.isAllBlack(Grid.black(GridSize.of(4)))).toBe(true);
+  });
+
+  it('isAllBlack is false when one cell is white', () => {
+    const grid = Grid.setCell(
+      Grid.black(GridSize.of(4)),
+      Row.of(2),
+      Col.of(1),
+      Cell.white()
+    );
+    expect(Grid.isAllBlack(grid)).toBe(false);
+  });
+
+  it('isAllBlack is false for a letterless grid with a single white cell', () => {
+    const size = 4;
+    const updates: Array<{ row: Row; col: Col; cell: Cell }> = [];
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (r === 1 && c === 2) continue;
+        updates.push({ row: Row.of(r), col: Col.of(c), cell: Cell.black() });
+      }
+    }
+    const grid = Grid.updateCells(blankGrid(size), updates);
+
+    const white = Grid.cellAt(grid, Row.of(1), Col.of(2));
+    expect(Cell.isWhite(white)).toBe(true);
+    expect(white.answerLetter).toBeNull();
+    expect(white.playerLetter).toBeNull();
+
+    expect(Grid.isAllBlack(grid)).toBe(false);
+  });
+
   it('Grid.cellAt returns the cell at (row, col)', () => {
     const grid = blankGrid(3);
     const cell = Grid.cellAt(grid, Row.of(1), Col.of(2));
