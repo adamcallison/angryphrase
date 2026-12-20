@@ -75,9 +75,9 @@ Full map: [`llmworkspace/architecture.md`](llmworkspace/architecture.md) — the
 
 ## Puzzle file format
 
-JSON, `version: 2` (v1 files still parse — same schema, differing only in one chain-boundary interpretation). Two types: `incomplete` (Builder work-in-progress, may also carry displaced clues) and `complete` (every white cell filled, chain-head clues set, non-head clues empty). Parsing is strict: unknown fields, out-of-range sizes, invalid chains, and non-head clue text all fail with a human-readable error list.
+JSON, `version: 3` (v1/v2 files still parse; v3 adds the incomplete-only `symmetries` field — the Builder's active symmetry selection, required on incomplete files, forbidden on complete ones). Two types: `incomplete` (Builder work-in-progress, may also carry displaced clues and the symmetry selection) and `complete` (every white cell filled, chain-head clues set, non-head clues empty). Parsing is strict: unknown fields, out-of-range sizes, invalid chains, and non-head clue text all fail with a human-readable error list.
 
-Sample puzzles in [`puzzles/`](puzzles/) — canonical `version: 2`, `type: 'complete'` files, kept as a record of the format.
+Sample puzzles in [`puzzles/`](puzzles/) — `version: 2`, `type: 'complete'` files (remaining v2; v1/v2 stay readable), kept as a record of the format.
 
 ## License
 
