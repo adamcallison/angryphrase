@@ -24,7 +24,7 @@
     switch (color) {
       case 'black': return 'border-r-black';
       case 'gray':
-      default: return 'border-r-gray-300';
+      default: return 'border-r-gray-600';
     }
   }
 
@@ -32,7 +32,7 @@
     switch (color) {
       case 'black': return 'border-b-black';
       case 'gray':
-      default: return 'border-b-gray-300';
+      default: return 'border-b-gray-600';
     }
   }
 
@@ -40,7 +40,7 @@
     switch (color) {
       case 'black': return 'border-black';
       case 'gray':
-      default: return 'border-gray-300';
+      default: return 'border-gray-600';
     }
   }
 </script>
