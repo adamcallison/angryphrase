@@ -28,11 +28,11 @@
     {#snippet header()}
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-lg font-bold text-gray-800">
+          <h2 class="text-lg font-bold text-strong">
             {vm.title === '' ? 'Untitled Puzzle' : vm.title}
           </h2>
           {#if vm.author !== ''}
-            <p class="text-xs text-gray-500">by {vm.author}</p>
+            <p class="text-xs text-muted">by {vm.author}</p>
           {/if}
         </div>
       </div>

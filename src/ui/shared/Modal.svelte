@@ -21,8 +21,8 @@
 
 <OverlayDialog open={vm !== null} labelId="modal-title" widthClass="max-w-md" onClose={actions.cancel}>
   {#if vm !== null}
-    <h2 id="modal-title" class="mb-3 text-xl font-bold text-gray-800">{vm.title}</h2>
-    <p class="mb-6 text-gray-600">{vm.body}</p>
+    <h2 id="modal-title" class="mb-3 text-xl font-bold text-strong">{vm.title}</h2>
+    <p class="mb-6 text-body">{vm.body}</p>
     <div class="flex justify-end gap-3">
       <button
         type="button"

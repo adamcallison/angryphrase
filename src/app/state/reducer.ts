@@ -14,12 +14,37 @@ export function reduceApp(
   // App-level intents first (narrow by kind)
   switch (intent.kind) {
     case 'navigate':
-      return { state: { ...state, route: intent.route }, events: [] };
+      // A route intent abandons the settings dialog even when the route value
+      // is unchanged (Back/Forward and manual hash edits dispatch navigate).
+      return { state: { ...state, route: intent.route, settingsOpen: false }, events: [] };
     case 'cancel-modal':
       // modal clearing happens in the bindings layer's dispatch loop (see appStore.svelte.ts dispatch)
       return { state, events: [] };
     case 'dismiss-toast':
       return { state: { ...state, toasts: state.toasts.filter(t => t.id !== intent.id) }, events: [] };
+    case 'open-settings': {
+      // Never two dialogs: the confirm modal owns the screen while open (§5).
+      if (state.modal !== null) {
+        return { state, events: [] };
+      }
+      return { state: { ...state, settingsOpen: true }, events: [] };
+    }
+    case 'close-settings': {
+      // The no-op guard keeps the common path from churning the state reference.
+      if (!state.settingsOpen) {
+        return { state, events: [] };
+      }
+      return { state: { ...state, settingsOpen: false }, events: [] };
+    }
+    case 'set-theme': {
+      // The no-op guard keeps the common path (theme already matches) from
+      // churning the settings slice reference — the store's slice comparison
+      // and the settings write key on a NEW reference (§8).
+      if (state.settings.theme === intent.theme) {
+        return { state, events: [] };
+      }
+      return { state: { ...state, settings: { theme: intent.theme } }, events: [] };
+    }
     case 'report-download-failure':
       return { state, events: [{ kind: 'toast' as const, toastKind: 'error' as const, reason: { code: 'download-failure' } }] };
     case 'report-builder-save-result': {

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { createInitialAppState } from '../../../src/ui/bindings/boot';
 import type { AppPorts, AppDeps } from '../../../src/ui/bindings/appStore.svelte';
 import { InMemoryStoragePort } from '../../fakes/InMemoryStoragePort';
@@ -6,7 +6,8 @@ import { StubDownloadPort } from '../../fakes/StubDownloadPort';
 import { SeededRng } from '../../fakes/SeededRng';
 import { FakeClock } from '../../fakes/FakeClock';
 import { BuilderState } from '../../../src/builder/state/state';
-import { serializeBuilderSnapshot, serializePlayerSession } from '../../../src/ui/bindings/persistenceCodec';
+import { DEFAULT_SETTINGS } from '../../../src/app/state/settings';
+import { serializeBuilderSnapshot, serializePlayerSession, serializeAppSettings } from '../../../src/ui/bindings/persistenceCodec';
 import { GridSize } from '../../../src/domain/grid/GridSize';
 import { PuzzleKey } from '../../../src/domain/puzzle/PuzzleKey';
 import { DisplacedClue } from '../../../src/domain/builder/DisplacedClue';
@@ -378,5 +379,55 @@ describe('boot.ts', () => {
     createInitialAppState(makePorts(storage), deps);
 
     expect(rng.count).toBe(0);
+  });
+
+  it('boot: a valid app-settings blob restores the theme', () => {
+    const storage = new InMemoryStoragePort();
+    storage.saveAppSettings(serializeAppSettings({ theme: 'dark' }));
+
+    const blankPath = createInitialAppState(makePorts(storage), makeDeps(makeRng(50)));
+    expect(blankPath.settings).toEqual({ theme: 'dark' });
+
+    // The restored literal return carries the parsed value too — it must win
+    // over blank's default on both boot shapes.
+    const { blob } = makeBuilderSnapshot('fill', 51);
+    storage.saveBuilder(blob);
+    const restoredPath = createInitialAppState(makePorts(storage), makeDeps(makeRng(52)));
+    expect(restoredPath.settings).toEqual({ theme: 'dark' });
+  });
+
+  it('boot: absent settings collapse to DEFAULT_SETTINGS', () => {
+    const storage = new InMemoryStoragePort();
+
+    const state = createInitialAppState(makePorts(storage), makeDeps(makeRng(53)));
+
+    expect(state.settings).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('boot: a corrupt settings blob collapses to DEFAULT_SETTINGS silently', () => {
+    const storage = new InMemoryStoragePort();
+    storage.saveAppSettings('not valid app-settings json');
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const state = createInitialAppState(makePorts(storage), makeDeps(makeRng(54)));
+
+    // No warn: the port warns only on load failures; boot discards quietly —
+    // the builder-snapshot recovery idiom.
+    expect(state.settings).toEqual(DEFAULT_SETTINGS);
+    expect(warnSpy).not.toHaveBeenCalled();
+
+    warnSpy.mockRestore();
+  });
+
+  it('boot: settingsOpen is false on every boot shape', () => {
+    const blankStorage = new InMemoryStoragePort();
+    const blankState = createInitialAppState(makePorts(blankStorage), makeDeps(makeRng(55)));
+    expect(blankState.settingsOpen).toBe(false);
+
+    const restoredStorage = new InMemoryStoragePort();
+    const { blob } = makeBuilderSnapshot('fill', 56);
+    restoredStorage.saveBuilder(blob);
+    const restoredState = createInitialAppState(makePorts(restoredStorage), makeDeps(makeRng(57)));
+    expect(restoredState.settingsOpen).toBe(false);
   });
 });

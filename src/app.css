@@ -2,14 +2,36 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  /* Page base (architecture.md §11, Style vocabulary): the page background and
+     default text colour live here, beside the palette vars, so the page never
+     shows a white flash behind dark chrome. */
+  body {
+    background-color: var(--c-page);
+    color: var(--c-text-strong);
+  }
+}
+
 @layer components {
   .btn { @apply rounded-md text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50; }
   .btn-md { @apply px-4 py-2; }
   .btn-sm { @apply px-3 py-1.5; }
   .btn-hero { @apply px-6 py-12 text-xl font-bold; }
   .btn-primary { @apply bg-primary text-white hover:bg-primary-hover; }
-  .btn-secondary { @apply bg-gray-200 text-gray-700 hover:bg-gray-300; }
-  .btn-outline { @apply border border-gray-300 text-gray-700 hover:bg-gray-100; }
+  /* The theme-neutral recipes reference the --c-* vars directly (architecture.md
+     §11, Style vocabulary): recipe internals stay out of the Tailwind token
+     namespace, and the recipes flip with the palette by construction. Light
+     values reproduce the former gray literals exactly. */
+  .btn-secondary {
+    background-color: var(--c-surface-strong);
+    color: var(--c-text-body);
+  }
+  .btn-secondary:hover { background-color: var(--c-surface-strong-hover); }
+  .btn-outline {
+    border: 1px solid var(--c-line);
+    color: var(--c-text-body);
+  }
+  .btn-outline:hover { background-color: var(--c-surface-alt); }
   .btn-danger { @apply bg-danger text-white hover:bg-danger-hover; }
   .btn-success { @apply bg-success text-white hover:bg-success-hover; }
   .btn-warning { @apply bg-warning text-white hover:bg-warning-hover; }
@@ -22,6 +44,44 @@
 :root {
   color-scheme: light;
 
+  /* Semantic theme palette (architecture.md §11, Style vocabulary): the --c-*
+     family is the theme-flipping palette — light values here, dark overrides in
+     .dark below. Light equals the literals each var replaces. Grid.svelte and
+     the anagram tiles are deliberately NOT tokenized (the grid-stays-light
+     scope, human decision 2026-12-24): the puzzle renders on paper, the chrome
+     darkens around it. */
+  --c-page: #fff;
+  --c-surface: #f9fafb;
+  --c-surface-alt: #f3f4f6;
+  --c-surface-strong: #e5e7eb;
+  --c-surface-strong-hover: #d1d5db;
+  --c-line: #d1d5db;
+  --c-line-soft: #e5e7eb;
+  --c-text-strong: #1f2937;
+  --c-text-body: #374151;
+  --c-text-muted: #6b7280;
+  --c-success-soft: #d1fae5;
+  --c-success-soft-text: #14532d;
+  --c-success-border: #86efac;
+  --c-danger-soft: #fee2e2;
+  --c-danger-soft-text: #7f1d1d;
+  --c-danger-border: #fca5a5;
+  --c-warning-soft: #fef3c7;
+  --c-warning-soft-text: #78350f;
+  --c-warning-border: #fcd34d;
+  --c-info-soft: #dbeafe;
+  --c-info-soft-text: #1e3a8a;
+  --c-info-border: #93c5fd;
+  --c-accent-join-surface: #eff6ff;
+  --c-accent-reattach-surface: #fffbeb;
+
+  /* FilePicker's drag-over tint — a single-consumer pair consumed through
+     arbitrary-value classes, the --toast-bottom-inset precedent
+     (architecture.md §11, Style vocabulary). Light is exactly the former
+     blue-50/blue-500 literals. */
+  --c-dragover-bg: #eff6ff;
+  --c-dragover-border: #3b82f6;
+
   /* Grid form-factor constants (architecture.md §11): the named home for the per-cell
      size cap and the number/letter font ratios (percent of one cell's width).
      Consumed only by Grid.svelte's container formulas, which keep the dynamic
@@ -33,6 +93,42 @@
   /* Named home for the safe-area offset in the below-md toast bottom
      position, so notched phones keep the toast clear of the home indicator. */
   --toast-bottom-inset: env(safe-area-inset-bottom);
+}
+
+/* Dark palette (architecture.md §11, Style vocabulary): the dark-class
+   overrides — each family member flips to the shade recorded there (surfaces
+   and lines to the gray 600–950 range, text to the 100–400 range, severity
+   soft/soft-text/border to 900/100/700, accent surfaces to the 950 shade).
+   Inert until themeBinding toggles the class on <html>. */
+.dark {
+  color-scheme: dark;
+
+  --c-page: #030712;
+  --c-surface: #111827;
+  --c-surface-alt: #1f2937;
+  --c-surface-strong: #374151;
+  --c-surface-strong-hover: #4b5563;
+  --c-line: #374151;
+  --c-line-soft: #1f2937;
+  --c-text-strong: #f3f4f6;
+  --c-text-body: #d1d5db;
+  --c-text-muted: #9ca3af;
+  --c-success-soft: #14532d;
+  --c-success-soft-text: #d1fae5;
+  --c-success-border: #15803d;
+  --c-danger-soft: #7f1d1d;
+  --c-danger-soft-text: #fee2e2;
+  --c-danger-border: #b91c1c;
+  --c-warning-soft: #78350f;
+  --c-warning-soft-text: #fef3c7;
+  --c-warning-border: #b45309;
+  --c-info-soft: #1e3a8a;
+  --c-info-soft-text: #dbeafe;
+  --c-info-border: #1d4ed8;
+  --c-accent-join-surface: #172554;
+  --c-accent-reattach-surface: #451a03;
+  --c-dragover-bg: #172554;
+  --c-dragover-border: #60a5fa;
 }
 
 /* Clue-panel auto-scroll motion pairing. scrollRowIntoView assigns

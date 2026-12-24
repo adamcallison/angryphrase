@@ -1,6 +1,7 @@
 import type { AppState } from '../../app/state/state';
 import type { AnyIntent } from '../../app/state/intents';
 import type { PlayerIntent } from '../../player/state/intents';
+import type { SettingsState, ThemePreference } from '../../app/state/settings';
 import { reduceApp } from '../../app/state/reducer';
 import { applyEventsToApp } from '../../app/state/effects';
 import type { DomainEvent, ConfirmableIntent } from '../../domain/notifications/Event';
@@ -16,12 +17,13 @@ import type { PlayerState } from '../../player/state/state';
 import type { Rng } from '../../domain/rng/Rng';
 import type { EpochMs } from '../../domain/time/EpochMs';
 import { createPersistenceScheduler, type PersistenceScheduler } from './persistenceScheduler';
-import { parsePlayerProgress } from './persistenceCodec';
+import { parsePlayerProgress, serializeAppSettings } from './persistenceCodec';
 
 export type AppDeps = { rng: Rng; now: () => EpochMs };
 export type AppPorts = { storage: StoragePort; download: DownloadPort; filePick: FilePickPort; urlLoad: UrlLoadPort };
 export type LandingActions = { build(): void; play(): void };
-export type HeaderActions = { home(): void };
+export type HeaderActions = { home(): void; openSettings(): void };
+export type SettingsActions = { setTheme(theme: ThemePreference): void; close(): void };
 
 export type AppStore = {
   getRoute(): AppState['route'];
@@ -30,6 +32,8 @@ export type AppStore = {
   getPendingConfirmIntent(): ConfirmableIntent | null;
   getBuilder(): BuilderState;
   getPlayer(): PlayerState;
+  getSettings(): SettingsState;
+  getSettingsOpen(): boolean;
   getSaveHealth(): { builder: boolean; player: boolean };
   getScheduler(): PersistenceScheduler;
   getPorts(): AppPorts;
@@ -40,7 +44,11 @@ export function createAppStore(
   initial: AppState,
   deps: AppDeps,
   ports: AppPorts,
-  options?: { persistenceDebounceMs?: number; onRouteChange?: (route: AppState['route']) => void },
+  options?: {
+    persistenceDebounceMs?: number;
+    onRouteChange?: (route: AppState['route']) => void;
+    onSettingsChange?: (settings: SettingsState) => void;
+  },
 ): AppStore {
   let state: AppState = $state(initial);
   let activeQueue: AnyIntent[] | null = null;
@@ -63,6 +71,9 @@ export function createAppStore(
           // Route snapshot taken per intent, like the builder/player snapshots
           // above, so the notification below fires only on a value change.
           const previousRoute = state.route;
+          // Settings snapshot, same per-intent idiom: the write and the
+          // callback below key on a NEW slice reference (§8).
+          const previousSettings = state.settings;
           const result = reduceApp(s, next, d);
           const folded = applyEventsToApp(result.state, result.events, d);
           s = folded.state;
@@ -113,6 +124,23 @@ export function createAppStore(
               scheduler.flushPlayerSave();
               scheduler.clearPlayerSession();
             }
+          }
+          if (state.settings !== previousSettings) {
+            // Settings changes are rare and the user expects the choice to
+            // survive a reflex reload, so the write is synchronous at this
+            // comparison site, NOT through the debounced scheduler — a
+            // debounce window is a correctness gap for no benefit (§8). A
+            // failed write is warn-only: a lost theme preference is a
+            // cosmetic loss, not the data-loss class the save-failure
+            // banners exist for — no flag, no intent.
+            const err = ports.storage.saveAppSettings(serializeAppSettings(state.settings));
+            if (err !== null) {
+              console.warn('appStore: app-settings persistence write failed', err);
+            }
+            // Fires regardless of write success: the in-session theme applies
+            // even when persistence fails. Read-only observation, the
+            // onRouteChange contract — it must not dispatch back.
+            options?.onSettingsChange?.(state.settings);
           }
           // Compare by route value, not state identity: a navigate that lands
           // on the current route still spreads a fresh state object. The
@@ -221,6 +249,12 @@ export function createAppStore(
     },
     getPlayer() {
       return state.player;
+    },
+    getSettings() {
+      return state.settings;
+    },
+    getSettingsOpen() {
+      return state.settingsOpen;
     },
     getSaveHealth() {
       return { builder: state.builderSaveFailed, player: state.playerSaveFailed };

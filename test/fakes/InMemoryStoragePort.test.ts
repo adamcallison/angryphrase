@@ -44,6 +44,23 @@ describe('InMemoryStoragePort', () => {
     expect(storage.getBuilderBlob()).toBe('builder-state');
   });
 
+  it('round-trips an app-settings blob', () => {
+    const storage = new InMemoryStoragePort();
+    expect(storage.loadAppSettings()).toEqual({ kind: 'absent' });
+    storage.saveAppSettings('settings-blob');
+    expect(storage.loadAppSettings()).toEqual({ kind: 'loaded', value: 'settings-blob' });
+  });
+
+  it('nextWriteError on saveAppSettings returns the Error and leaves the settings blob unchanged, one-shot', () => {
+    const storage = new InMemoryStoragePort();
+    const err = new Error('save failed');
+    storage.nextWriteError = err;
+    expect(storage.saveAppSettings('settings-blob')).toBe(err);
+    expect(storage.loadAppSettings()).toEqual({ kind: 'absent' });
+    expect(storage.saveAppSettings('settings-blob')).toBeNull();
+    expect(storage.loadAppSettings()).toEqual({ kind: 'loaded', value: 'settings-blob' });
+  });
+
   it('nextWriteError on savePlayerProgress returns the Error and leaves progress unchanged for that key', () => {
     const storage = new InMemoryStoragePort();
     const key = PuzzleKey.try('00000000-0000-4000-8000-000000000000')!;

@@ -5,6 +5,7 @@ export class InMemoryStoragePort implements StoragePort {
   private builderBlob: string | null = null;
   private playerProgress: Map<string, string> = new Map();
   private playerSessionBlob: string | null = null;
+  private appSettingsBlob: string | null = null;
 
   // For read-failure tests: set this to make the next load return the Error without reading storage.
   public simulateFailure: Error | null = null;
@@ -97,6 +98,25 @@ export class InMemoryStoragePort implements StoragePort {
       return err;
     }
     this.playerSessionBlob = null;
+    return null;
+  }
+
+  loadAppSettings(): LoadResult<string> {
+    if (this.simulateFailure !== null) {
+      const error = this.simulateFailure;
+      this.simulateFailure = null;
+      return { kind: 'failed', error };
+    }
+    return this.appSettingsBlob === null ? { kind: 'absent' } : { kind: 'loaded', value: this.appSettingsBlob };
+  }
+
+  saveAppSettings(blob: string): Error | null {
+    if (this.nextWriteError !== null) {
+      const err = this.nextWriteError;
+      this.nextWriteError = null;
+      return err;
+    }
+    this.appSettingsBlob = blob;
     return null;
   }
 

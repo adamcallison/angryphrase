@@ -20,10 +20,10 @@
 >
   {#if vm !== null}
     <div class="mb-4 flex items-center justify-between">
-      <h2 id="anagram-dialog-title" class="text-lg font-bold text-gray-800">Anagram Helper</h2>
+      <h2 id="anagram-dialog-title" class="text-lg font-bold text-strong">Anagram Helper</h2>
       <button
         type="button"
-        class="text-2xl text-gray-500 hover:text-gray-700 focus-ring"
+        class="text-2xl text-muted hover:text-body focus-ring"
         onclick={() => actions.close()}
         aria-label="Close"
       >
@@ -50,7 +50,7 @@
     </div>
 
     <!-- Input -->
-    <label for="anagram-input" class="mb-1 block text-sm font-semibold text-gray-700">Your attempt:</label>
+    <label for="anagram-input" class="mb-1 block text-sm font-semibold text-body">Your attempt:</label>
     <input
       id="anagram-input"
       type="text"
@@ -61,16 +61,16 @@
       autocorrect="off"
       spellcheck="false"
       maxlength={vm.wordLength}
-      class="w-full rounded border border-gray-300 px-3 py-2 text-lg uppercase tracking-widest focus-ring"
+      class="w-full rounded border border-line px-3 py-2 text-lg uppercase tracking-widest focus-ring"
     />
-    <div class="mt-1 text-xs text-gray-500">Entered: {vm.input.length} / {vm.wordLength}</div>
+    <div class="mt-1 text-xs text-muted">Entered: {vm.input.length} / {vm.wordLength}</div>
 
     {#if vm.errorMessage !== null}
       <div class="mt-2 text-xs text-danger">{vm.errorMessage}</div>
     {/if}
 
     <!-- Expected unique letter counts -->
-    <div class="mt-3 text-xs text-gray-500">
+    <div class="mt-3 text-xs text-muted">
       Expected letters:
       {#each vm.expectedUniqueLetterCounts as c}
         <span class="mx-1 font-mono">{c.letter}×{c.count}</span>

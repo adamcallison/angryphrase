@@ -116,7 +116,7 @@
       aria-modal="true"
       aria-labelledby={labelId}
       tabindex="-1"
-      class="w-full rounded-lg bg-white p-6 shadow-xl {widthClass}"
+      class="w-full rounded-lg bg-page p-6 shadow-xl {widthClass}"
     >
       {@render children()}
     </div>

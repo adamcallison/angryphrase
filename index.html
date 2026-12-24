@@ -4,6 +4,31 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>angryphrase</title>
+    <script>
+      // Pre-paint fast path: applies the theme class before the bundled
+      // module executes, so a dark-preference user never sees a light flash.
+      // This deliberately duplicates the 'angryphrase:app-settings' key name
+      // and the theme resolution with persistenceCodec (the runtime owner of
+      // the blob's shape) — the module graph cannot run before first paint,
+      // so the duplication is the point. Silent on any failure: failing open
+      // to a light flash is the acceptable failure mode.
+      try {
+        var theme = 'system';
+        var blob = localStorage.getItem('angryphrase:app-settings');
+        if (blob !== null) {
+          var parsed = JSON.parse(blob);
+          if (typeof parsed === 'object' && parsed !== null) {
+            var t = parsed.theme;
+            if (t === 'light' || t === 'dark' || t === 'system') theme = t;
+          }
+        }
+        var dark = theme === 'dark' ||
+          (theme === 'system' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (dark) document.documentElement.classList.add('dark');
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="app"></div>

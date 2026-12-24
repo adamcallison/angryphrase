@@ -7,6 +7,7 @@ import type { GridSize } from '../../domain/grid/GridSize';
 import type { Letter } from '../../domain/letter/Letter';
 import type { DisplacedClue } from '../../domain/builder/DisplacedClue';
 import type { SymmetryKind } from '../../domain/grid/Symmetry';
+import type { SettingsState } from '../../app/state/settings';
 
 import { GridSize as GridSizeCtor } from '../../domain/grid/GridSize';
 import { Letter as LetterCtor } from '../../domain/letter/Letter';
@@ -172,4 +173,37 @@ export function parsePlayerSession(blob: string): Puzzle | null {
   }
 
   return result.puzzle;
+}
+
+// ----- App settings -----
+
+export function serializeAppSettings(settings: SettingsState): string {
+  return JSON.stringify({
+    version: 1,
+    kind: 'app-settings',
+    theme: settings.theme,
+  });
+}
+
+export function parseAppSettings(blob: string): SettingsState | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(blob);
+  } catch {
+    return null;
+  }
+
+  if (typeof parsed !== 'object' || parsed === null) {
+    return null;
+  }
+
+  const w = parsed as { kind?: unknown; version?: unknown; theme?: unknown };
+  if (w.kind !== 'app-settings' || w.version !== 1) return null;
+
+  const theme = w.theme;
+  if (theme !== 'light' && theme !== 'dark' && theme !== 'system') {
+    return null;
+  }
+
+  return { theme };
 }

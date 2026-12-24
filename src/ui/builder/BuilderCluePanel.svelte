@@ -100,14 +100,14 @@
           aria-label={entry.selectLabel}
           onclick={() => dispatchRowClick(entry)}
         ></button>
-        <span class="relative font-bold text-gray-800">{entry.number}</span>
-        <span class="relative text-xs font-semibold text-gray-500 uppercase">{entry.direction === 'across' ? 'A' : 'D'}</span>
+        <span class="relative font-bold text-strong">{entry.number}</span>
+        <span class="relative text-xs font-semibold text-muted uppercase">{entry.direction === 'across' ? 'A' : 'D'}</span>
 
         {#if entry.isChainHead}
           <div class="relative flex flex-1 flex-col gap-1">
             <input
               type="text"
-              class="rounded border border-gray-300 px-2 py-1 text-sm focus-ring"
+              class="rounded border border-line px-2 py-1 text-sm focus-ring"
               aria-label={entry.clueInputLabel}
               bind:this={inputRefs[entry.id]}
               value={valueFor(entry.id, entry.displayClue)}
@@ -115,7 +115,7 @@
               onblur={() => dispatchEditClue(entry)}
             />
             {#if entry.lengthPatternLabel !== null}
-              <span class="relative text-sm text-gray-800">{entry.lengthPatternLabel}</span>
+              <span class="relative text-sm text-strong">{entry.lengthPatternLabel}</span>
             {/if}
             <div class="relative flex gap-2">
               {#if entry.isStartableJoinSource && !isInJoinMode}
@@ -139,13 +139,13 @@
             </div>
           </div>
         {:else}
-          <span class="relative flex-1 text-sm italic text-gray-700">{entry.displayClue}</span>
+          <span class="relative flex-1 text-sm italic text-body">{entry.displayClue}</span>
         {/if}
       </li>
     {/snippet}
 
     <section>
-      <h2 class="text-sm font-semibold text-gray-700">Across</h2>
+      <h2 class="text-sm font-semibold text-body">Across</h2>
       <ul class="flex flex-col gap-1">
         {#each vm.across as entry (entry.id)}
           {@render clueRow(entry)}
@@ -153,7 +153,7 @@
       </ul>
     </section>
     <section>
-      <h2 class="text-sm font-semibold text-gray-700">Down</h2>
+      <h2 class="text-sm font-semibold text-body">Down</h2>
       <ul class="flex flex-col gap-1">
         {#each vm.down as entry (entry.id)}
           {@render clueRow(entry)}

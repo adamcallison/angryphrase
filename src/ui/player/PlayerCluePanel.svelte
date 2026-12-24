@@ -63,14 +63,14 @@
         }}
         onkeydown={(e) => onOptionKeydown(e, entry, liRefs)}
       >
-        <span class="font-bold text-gray-800">{entry.number}.</span>
-        <span class="flex-1 text-sm text-gray-800">{clueText(entry)}</span>
+        <span class="font-bold text-strong">{entry.number}.</span>
+        <span class="flex-1 text-sm text-strong">{clueText(entry)}</span>
       </li>
     {/snippet}
 
     <ul role="listbox" aria-label="Clues" class="flex flex-col gap-4">
       <li role="group" aria-label="Across clues">
-        <h2 class="text-sm font-semibold text-gray-700">Across</h2>
+        <h2 class="text-sm font-semibold text-body">Across</h2>
         <ul class="flex flex-col gap-1">
           {#each vm.across as entry (entry.id)}
             {@render clueRow(entry)}
@@ -78,7 +78,7 @@
         </ul>
       </li>
       <li role="group" aria-label="Down clues">
-        <h2 class="text-sm font-semibold text-gray-700">Down</h2>
+        <h2 class="text-sm font-semibold text-body">Down</h2>
         <ul class="flex flex-col gap-1">
           {#each vm.down as entry (entry.id)}
             {@render clueRow(entry)}

@@ -51,11 +51,11 @@
 </script>
 
 <div class="mx-auto flex max-w-xl flex-col items-center gap-6 px-4 py-16">
-  <h2 class="text-xl font-bold text-gray-800">Import a puzzle to start solving</h2>
-  <p class="text-sm text-gray-600 text-center">Select a <strong>complete</strong> puzzle JSON file exported from the Builder, or drag one in.</p>
+  <h2 class="text-xl font-bold text-strong">Import a puzzle to start solving</h2>
+  <p class="text-sm text-body text-center">Select a <strong>complete</strong> puzzle JSON file exported from the Builder, or drag one in.</p>
   <FilePicker label="Pick a puzzle JSON file" pick={pick} onpick={onPick} ondropfile={(file) => actions.importDroppedFile(file)} />
   <form onsubmit={onUrlSubmit} class="flex flex-col items-center gap-2">
-    <label for="puzzle-url" class="text-sm text-gray-700">…or paste a puzzle URL</label>
+    <label for="puzzle-url" class="text-sm text-body">…or paste a puzzle URL</label>
     <div class="flex items-center gap-2">
       <input
         id="puzzle-url"
@@ -66,7 +66,7 @@
           urlDraft = e.currentTarget.value;
         }}
         disabled={urlPending}
-        class="w-72 rounded border border-gray-300 px-2 py-1 text-sm focus-ring"
+        class="w-72 rounded border border-line px-2 py-1 text-sm focus-ring"
       />
       <button type="submit" disabled={urlPending} class="btn btn-md btn-secondary">
         {urlPending ? 'Loading…' : 'Load from URL'}
@@ -75,11 +75,11 @@
   </form>
   {#if bundledChoices.length > 0}
     <form onsubmit={onBundledSubmit} class="flex flex-col items-center gap-2">
-      <label for="bundled-puzzle" class="text-sm text-gray-700">…or play a bundled puzzle</label>
+      <label for="bundled-puzzle" class="text-sm text-body">…or play a bundled puzzle</label>
       <div class="flex items-center gap-2">
         <select
           id="bundled-puzzle"
-          class="rounded border border-gray-300 px-2 py-1 text-sm focus-ring"
+          class="rounded border border-line px-2 py-1 text-sm focus-ring"
           value={bundledDraft}
           onchange={(e) => {
             bundledDraft = e.currentTarget.value;

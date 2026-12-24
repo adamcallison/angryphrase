@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { AppState } from '../../../src/app/state/state';
 import type { AppState as AppStateType } from '../../../src/app/state/state';
+import { DEFAULT_SETTINGS } from '../../../src/app/state/settings';
 import { BuilderState } from '../../../src/builder/state/state';
 import { PlayerState } from '../../../src/player/state/state';
 import { createAppStore, type AppPorts, type AppStore } from '../../../src/ui/bindings/appStore.svelte';
@@ -115,6 +116,8 @@ describe('playerFacade.ts', () => {
       pendingConfirmIntent: null,
       builderSaveFailed: false,
       playerSaveFailed: false,
+      settings: DEFAULT_SETTINGS,
+      settingsOpen: false,
     };
     const freshStore = createAppStore(
       state,

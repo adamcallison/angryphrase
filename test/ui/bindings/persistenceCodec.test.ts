@@ -9,9 +9,12 @@ import {
   parsePlayerProgress,
   serializePlayerSession,
   parsePlayerSession,
+  serializeAppSettings,
+  parseAppSettings,
   type BuilderSnapshot,
   type PlayerProgressBlob,
 } from '../../../src/ui/bindings/persistenceCodec';
+import type { SettingsState } from '../../../src/app/state/settings';
 import { BuilderState } from '../../../src/builder/state/state';
 import { PlayerState } from '../../../src/player/state/state';
 import { Puzzle } from '../../../src/domain/puzzle/Puzzle';
@@ -382,6 +385,68 @@ describe('persistenceCodec.ts', () => {
         puzzle: serializeIncompleteShape(makeAllBlackPuzzle(23, 3), [], []),
       });
       expect(parsePlayerSession(blob)).toBeNull();
+      expect(warnSpy).not.toHaveBeenCalled();
+      warnSpy.mockRestore();
+    });
+  });
+
+  describe('serializeAppSettings + parseAppSettings', () => {
+    it('serializeAppSettings + parseAppSettings: round-trip all three theme values through a version=1, kind="app-settings" blob', () => {
+      const themes: SettingsState['theme'][] = ['light', 'dark', 'system'];
+      for (const theme of themes) {
+        const settings: SettingsState = { theme };
+        const blob = serializeAppSettings(settings);
+        const parsedJson = JSON.parse(blob);
+        expect(parsedJson.version).toBe(1);
+        expect(parsedJson.kind).toBe('app-settings');
+        expect(parsedJson.theme).toBe(theme);
+        expect(parseAppSettings(blob)).toEqual(settings);
+      }
+    });
+
+    it('parseAppSettings: returns null on malformed JSON (no warn — codec is silent)', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      expect(parseAppSettings('not json')).toBeNull();
+      expect(warnSpy).not.toHaveBeenCalled();
+      warnSpy.mockRestore();
+    });
+
+    it('parseAppSettings: returns null when the parsed value is not an object (no warn)', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      expect(parseAppSettings(JSON.stringify(null))).toBeNull();
+      expect(parseAppSettings(JSON.stringify(42))).toBeNull();
+      expect(warnSpy).not.toHaveBeenCalled();
+      warnSpy.mockRestore();
+    });
+
+    it('parseAppSettings: returns null when shape.kind is not "app-settings" (no warn)', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const blob = JSON.stringify({ version: 1, kind: 'wrong-kind', theme: 'dark' });
+      expect(parseAppSettings(blob)).toBeNull();
+      expect(warnSpy).not.toHaveBeenCalled();
+      warnSpy.mockRestore();
+    });
+
+    it('parseAppSettings: returns null when shape.version is not 1 (no warn)', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const blob = JSON.stringify({ version: 2, kind: 'app-settings', theme: 'dark' });
+      expect(parseAppSettings(blob)).toBeNull();
+      expect(warnSpy).not.toHaveBeenCalled();
+      warnSpy.mockRestore();
+    });
+
+    it('parseAppSettings: returns null when theme is not one of the three literals (no warn)', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const blob = JSON.stringify({ version: 1, kind: 'app-settings', theme: 'blue' });
+      expect(parseAppSettings(blob)).toBeNull();
+      expect(warnSpy).not.toHaveBeenCalled();
+      warnSpy.mockRestore();
+    });
+
+    it('parseAppSettings: returns null when theme is missing (no warn)', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const blob = JSON.stringify({ version: 1, kind: 'app-settings' });
+      expect(parseAppSettings(blob)).toBeNull();
       expect(warnSpy).not.toHaveBeenCalled();
       warnSpy.mockRestore();
     });

@@ -38,10 +38,10 @@
     <div class="rounded p-2 text-sm font-semibold {COLOR_CLASS[checkResult.classification]}">
       {checkResult.message}
       {#if checkResult.incorrectCount > 0}
-        <span class="font-normal text-gray-600"> ({checkResult.incorrectCount} incorrect)</span>
+        <span class="font-normal text-body"> ({checkResult.incorrectCount} incorrect)</span>
       {/if}
       {#if checkResult.emptyCount > 0}
-        <span class="font-normal text-gray-600"> ({checkResult.emptyCount} empty)</span>
+        <span class="font-normal text-body"> ({checkResult.emptyCount} empty)</span>
       {/if}
     </div>
   {/if}

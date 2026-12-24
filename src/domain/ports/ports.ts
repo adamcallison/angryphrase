@@ -15,6 +15,9 @@ export interface StoragePort {
   loadPlayerSession(): LoadResult<string>;
   savePlayerSession(blob: string): Error | null;  // null = success; Error = write failed (silent; appStore warns/toasts)
   clearPlayerSession(): Error | null;             // null = success; Error = write failed (silent; appStore warns/toasts)
+  loadAppSettings(): LoadResult<string>;
+  saveAppSettings(blob: string): Error | null;    // null = success; Error = write failed (silent; appStore warns)
+  // No clear method: nothing ever clears settings (§8).
 }
 
 export interface DownloadPort {
