@@ -28,7 +28,7 @@
 
 <TwoColumnShell>
   {#snippet header()}
-    <h2 class="text-lg font-bold text-gray-800">Build a puzzle</h2>
+    <h2 class="text-lg font-bold text-strong">Build a puzzle</h2>
     <SaveFailureBanner vm={saveBanner} />
     <BuilderToolbar vm={vm.toolbar} title={vm.title} author={vm.author} actions={builderFacade.actions.toolbar} pick={builderFacade.pickFile} />
 

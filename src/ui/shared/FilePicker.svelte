@@ -44,7 +44,7 @@
      the control via the pick button below, so no region role is warranted. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-  class="border-2 border-dashed border-gray-300 p-4 rounded-md text-center transition-colors {dragOver ? 'border-blue-500 bg-blue-50' : ''}"
+  class="border-2 border-dashed border-line p-4 rounded-md text-center transition-colors {dragOver ? 'border-[var(--c-dragover-border)] bg-[var(--c-dragover-bg)]' : ''}"
   ondragover={onDragOver}
   ondragleave={onDragLeave}
   ondrop={onDrop}
@@ -55,5 +55,5 @@
     onclick={triggerPick}>
     {label}
   </button>
-  <p class="mt-2 text-sm text-gray-500">or drop a file here</p>
+  <p class="mt-2 text-sm text-muted">or drop a file here</p>
 </div>

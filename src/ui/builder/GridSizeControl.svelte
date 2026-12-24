@@ -27,7 +27,7 @@
 </script>
 
 <div class="flex items-center gap-2">
-  <label for="grid-size" class="text-sm text-gray-700">Grid size:</label>
+  <label for="grid-size" class="text-sm text-body">Grid size:</label>
   <input
     id="grid-size"
     type="number"
@@ -40,9 +40,9 @@
       draft = e.currentTarget.value;
     }}
     onblur={onBlur}
-    class="w-16 rounded border border-gray-300 px-2 py-1 text-sm disabled:bg-gray-100 disabled:text-gray-400 focus-ring"
+    class="w-16 rounded border border-line px-2 py-1 text-sm disabled:bg-surface-alt disabled:text-muted focus-ring"
   />
   {#if disabled}
-    <span class="text-xs text-gray-500">Disabled — clear the grid first.</span>
+    <span class="text-xs text-muted">Disabled — clear the grid first.</span>
   {/if}
 </div>

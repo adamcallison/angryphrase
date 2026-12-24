@@ -5,6 +5,8 @@ import type { PuzzleKey } from '../../domain/puzzle/PuzzleKey';
 import type { Toast } from '../../domain/notifications/Toast';
 import type { ModalRequest } from '../../domain/notifications/Event';
 import type { ConfirmableIntent } from '../../domain/notifications/Event';
+import type { SettingsState } from './settings';
+import { DEFAULT_SETTINGS } from './settings';
 
 export type AppState = {
   route: 'landing' | 'build' | 'play';
@@ -15,6 +17,8 @@ export type AppState = {
   pendingConfirmIntent: ConfirmableIntent | null;
   builderSaveFailed: boolean;   // last attempted builder write failed; cleared by the next successful write (§8)
   playerSaveFailed: boolean;    // last attempted player write failed; cleared by the next successful write (§8)
+  settings: SettingsState;      // { theme: ThemePreference } — the app-level settings slice (§8 app-settings blob)
+  settingsOpen: boolean;        // the settings dialog's visibility (§5 Settings dialog as state)
 };
 
 export const AppState: {
@@ -30,6 +34,8 @@ export const AppState: {
       pendingConfirmIntent: null,
       builderSaveFailed: false,
       playerSaveFailed: false,
+      settings: DEFAULT_SETTINGS,
+      settingsOpen: false,
     };
   },
 };

@@ -43,7 +43,7 @@
 <div class="flex flex-col gap-4 p-4">
   <!-- Title / author row -->
   <div class="flex flex-wrap items-center gap-4">
-    <label class="flex items-center gap-2 text-sm text-gray-700">
+    <label class="flex items-center gap-2 text-sm text-body">
       Title
       <input
         type="text"
@@ -55,10 +55,10 @@
           actions.editTitle(titleDraft ?? title);
           titleDraft = null;
         }}
-        class="rounded border border-gray-300 px-2 py-1 text-sm focus-ring"
+        class="rounded border border-line px-2 py-1 text-sm focus-ring"
       />
     </label>
-    <label class="flex items-center gap-2 text-sm text-gray-700">
+    <label class="flex items-center gap-2 text-sm text-body">
       Author
       <input
         type="text"
@@ -70,14 +70,14 @@
           actions.editAuthor(authorDraft ?? author);
           authorDraft = null;
         }}
-        class="rounded border border-gray-300 px-2 py-1 text-sm focus-ring"
+        class="rounded border border-line px-2 py-1 text-sm focus-ring"
       />
     </label>
   </div>
 
   <!-- Mode toggle -->
   <div class="flex items-center gap-2">
-    <span class="text-sm text-gray-700">Mode:</span>
+    <span class="text-sm text-body">Mode:</span>
     <button
       type="button"
       class="btn btn-sm {vm.mode === 'design' ? 'btn-primary' : 'btn-secondary'}"
@@ -107,7 +107,7 @@
 
   <!-- Symmetry -->
   <div class="flex flex-wrap items-center gap-2">
-    <span class="text-sm text-gray-700">Symmetry:</span>
+    <span class="text-sm text-body">Symmetry:</span>
     {#each symmetryButtons as b}
       <button
         type="button"
@@ -120,13 +120,13 @@
       </button>
     {/each}
     {#if !vm.symmetry.canChange}
-      <span class="text-xs text-gray-500">Disabled — clear the grid first.</span>
+      <span class="text-xs text-muted">Disabled — clear the grid first.</span>
     {/if}
   </div>
 
   <!-- Marker toolbar -->
   <div class="flex flex-wrap items-center gap-2">
-    <span class="text-sm text-gray-700">Markers:</span>
+    <span class="text-sm text-body">Markers:</span>
     {#each markerButtons as { axis, separator, label }}
       <button
         type="button"
@@ -155,7 +155,7 @@
       disabled={!vm.canExportComplete}
       class="btn btn-sm {vm.canExportComplete
         ? 'btn-success'
-        : 'bg-gray-200 text-gray-400'}"
+        : 'bg-surface-strong text-muted'}"
       onclick={() => actions.exportComplete()}
     >
       Export Complete

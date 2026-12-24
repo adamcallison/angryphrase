@@ -139,6 +139,84 @@ describe('reduceApp', () => {
     });
   });
 
+  it('open-settings sets settingsOpen', () => {
+    const state = makeState();
+    const deps = makeDeps();
+    const result = reduceApp(state, { kind: 'open-settings' }, deps);
+    expect(result.state.settingsOpen).toBe(true);
+    expect(result.events.length).toBe(0);
+  });
+
+  it('open-settings is a no-op (same reference) while a modal is open', () => {
+    const state = {
+      ...makeState(),
+      modal: { kind: 'confirm-reset-builder' as const },
+      pendingConfirmIntent: { target: 'builder', kind: 'confirm-reset-builder' } as const,
+    };
+    const deps = makeDeps();
+    const result = reduceApp(state, { kind: 'open-settings' }, deps);
+    expect(result.state).toBe(state);
+    expect(result.state.settingsOpen).toBe(false);
+    expect(result.events.length).toBe(0);
+  });
+
+  it('close-settings clears settingsOpen', () => {
+    const state = { ...makeState(), settingsOpen: true };
+    const deps = makeDeps();
+    const result = reduceApp(state, { kind: 'close-settings' }, deps);
+    expect(result.state.settingsOpen).toBe(false);
+    expect(result.events.length).toBe(0);
+  });
+
+  it('close-settings is a no-op (same reference) when already closed', () => {
+    const state = makeState();
+    const deps = makeDeps();
+    const result = reduceApp(state, { kind: 'close-settings' }, deps);
+    expect(result.state).toBe(state);
+    expect(result.events.length).toBe(0);
+  });
+
+  it('navigate closes the settings dialog, including a navigate to the same route', () => {
+    const deps = makeDeps();
+    const opened = reduceApp(makeState(), { kind: 'open-settings' }, deps).state;
+    expect(opened.settingsOpen).toBe(true);
+
+    const toBuild = reduceApp(opened, { kind: 'navigate', route: 'build' }, deps);
+    expect(toBuild.state.route).toBe('build');
+    expect(toBuild.state.settingsOpen).toBe(false);
+
+    const reopened = reduceApp(toBuild.state, { kind: 'open-settings' }, deps).state;
+    expect(reopened.settingsOpen).toBe(true);
+    // 'landing' is the blank route — navigating to it leaves the route value
+    // unchanged, but the dialog is still abandoned.
+    const toSameRoute = reduceApp(reopened, { kind: 'navigate', route: 'build' }, deps);
+    expect(toSameRoute.state.route).toBe('build');
+    expect(toSameRoute.state.settingsOpen).toBe(false);
+  });
+
+  it('set-theme writes the theme', () => {
+    const state = makeState();
+    const deps = makeDeps();
+    const result = reduceApp(state, { kind: 'set-theme', theme: 'dark' }, deps);
+    expect(result.state.settings.theme).toBe('dark');
+    expect(result.state.settings).not.toBe(state.settings);
+    expect(result.events.length).toBe(0);
+  });
+
+  it('set-theme with the same value is a reference-stable no-op', () => {
+    const state = makeState();
+    const deps = makeDeps();
+    const result = reduceApp(state, { kind: 'set-theme', theme: 'system' }, deps);
+    expect(result.state).toBe(state);
+    expect(result.events.length).toBe(0);
+  });
+
+  it('AppState.blank carries DEFAULT_SETTINGS and closed settings', () => {
+    const state = makeState();
+    expect(state.settings).toEqual({ theme: 'system' });
+    expect(state.settingsOpen).toBe(false);
+  });
+
   it('switch-to-fill (a BuilderIntent) dispatches to reduceBuilder and folds result', () => {
     const state = makeState();
     const deps = makeDeps();

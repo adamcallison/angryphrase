@@ -19,6 +19,8 @@ describe('filePickActions.ts', () => {
       getPendingConfirmIntent: () => null,
       getBuilder: () => null as never,
       getPlayer: () => null as never,
+      getSettings: () => null as never,
+      getSettingsOpen: () => false,
       getSaveHealth: () => ({ builder: false, player: false }),
       getScheduler: () => null as never,
       getPorts: () => ({ storage: null as never, download: null as never, filePick, urlLoad: { load: async () => ({ kind: 'failed', error: new Error('url load stub') }) } }),

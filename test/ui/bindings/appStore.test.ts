@@ -3,7 +3,7 @@ import { AppState } from '../../../src/app/state/state';
 import type { AppState as AppStateType } from '../../../src/app/state/state';
 import type { BuilderIntent } from '../../../src/builder/state/intents';
 import { createAppStore, type AppPorts, type AppStore } from '../../../src/ui/bindings/appStore.svelte';
-import { serializePlayerProgress, parsePlayerProgress, parsePlayerSession } from '../../../src/ui/bindings/persistenceCodec';
+import { serializePlayerProgress, parsePlayerProgress, parsePlayerSession, serializeAppSettings } from '../../../src/ui/bindings/persistenceCodec';
 import { PlayerState } from '../../../src/player/state/state';
 import { InMemoryStoragePort } from '../../fakes/InMemoryStoragePort';
 import { StubDownloadPort } from '../../fakes/StubDownloadPort';
@@ -837,5 +837,76 @@ describe('appStore.svelte.ts', () => {
     expect(Grid.cellAt(bootedPlayer.puzzle.grid, Row.of(0), Col.of(0)).playerLetter).toBeNull();
 
     warnSpy.mockRestore();
+  });
+
+  it('appStore: set-theme writes the settings blob synchronously', () => {
+    store.dispatch({ kind: 'set-theme', theme: 'dark' });
+
+    // No timer advance: the settings write is synchronous at the dispatch
+    // comparison site, never through the debounced scheduler (§8).
+    const blob = store.getPorts().storage.loadAppSettings();
+    expect(blob).toEqual({ kind: 'loaded', value: serializeAppSettings({ theme: 'dark' }) });
+  });
+
+  it('appStore: set-theme with the same value writes nothing', () => {
+    expect(store.getSettings().theme).toBe('system');
+
+    store.dispatch({ kind: 'set-theme', theme: 'system' });
+
+    expect(store.getPorts().storage.loadAppSettings()).toEqual({ kind: 'absent' });
+  });
+
+  it('appStore: onSettingsChange fires on a settings change and not on unrelated dispatches', () => {
+    const onSettingsChange = vi.fn();
+    const freshStore = createAppStore(
+      makeBlankAppState(42),
+      { rng: seededRng, now: () => fakeClock.now() },
+      ports,
+      { onSettingsChange },
+    );
+
+    freshStore.dispatch({ kind: 'set-theme', theme: 'dark' });
+    expect(onSettingsChange).toHaveBeenCalledTimes(1);
+    expect(onSettingsChange).toHaveBeenCalledWith({ theme: 'dark' });
+
+    freshStore.dispatch({ kind: 'navigate', route: 'play' });
+    expect(onSettingsChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('appStore: a failed settings write warns and still fires onSettingsChange', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const onSettingsChange = vi.fn();
+    const freshStore = createAppStore(
+      makeBlankAppState(42),
+      { rng: seededRng, now: () => fakeClock.now() },
+      ports,
+      { onSettingsChange },
+    );
+    inMemoryStorage.nextWriteError = new Error('settings quota');
+
+    freshStore.dispatch({ kind: 'set-theme', theme: 'dark' });
+
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith('appStore: app-settings persistence write failed', expect.any(Error));
+    expect(onSettingsChange).toHaveBeenCalledTimes(1);
+    expect(onSettingsChange).toHaveBeenCalledWith({ theme: 'dark' });
+    // Warn-only failure: no save-failure flag for the settings slice (§8).
+    expect(freshStore.getSaveHealth()).toEqual({ builder: false, player: false });
+
+    warnSpy.mockRestore();
+  });
+
+  it('appStore: getSettings and getSettingsOpen expose the slices', () => {
+    expect(store.getSettingsOpen()).toBe(false);
+
+    store.dispatch({ kind: 'open-settings' });
+    expect(store.getSettingsOpen()).toBe(true);
+
+    store.dispatch({ kind: 'set-theme', theme: 'dark' });
+    expect(store.getSettings()).toEqual({ theme: 'dark' });
+
+    store.dispatch({ kind: 'close-settings' });
+    expect(store.getSettingsOpen()).toBe(false);
+    expect(store.getSettings()).toEqual({ theme: 'dark' });
   });
 });

@@ -16,7 +16,7 @@
   );
 </script>
 
-<div class="flex min-h-6 items-baseline gap-3 text-base text-gray-800">
+<div class="flex min-h-6 items-baseline gap-3 text-base text-strong">
   {#if label !== null && clueText !== null}
     <span class="font-bold shrink-0">{label}</span>
     <span class="min-w-0 flex-1">{clueText}</span>
