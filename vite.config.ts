@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { chromeAppPlugin } from './tools/chromeAppPlugin.js';
 
 function gitInfo(): { hash: string; time: string } {
   const safe = (cmd: string): string => {
@@ -20,6 +21,7 @@ function gitInfo(): { hash: string; time: string } {
 const { hash, time } = gitInfo();
 
 export default defineConfig({
+  publicDir: 'src/chrome-app/public',
   define: {
     __APP_COMMIT_HASH__: JSON.stringify(hash),
     __APP_BUILD_TIME__: JSON.stringify(time),
@@ -31,7 +33,8 @@ export default defineConfig({
         runes: true
       }
     }),
-    viteSingleFile()
+    viteSingleFile(),
+    chromeAppPlugin({ channel: process.env.APP_BUILD_CHANNEL ?? '' })
   ],
   build: {
     target: 'es2022',
