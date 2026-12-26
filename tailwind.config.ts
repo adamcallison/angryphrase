@@ -15,13 +15,16 @@ export default {
       },
       /* Semantic theme tokens (architecture.md §11, Style vocabulary): the
          theme-flipping members are var-backed by app.css's --c-* family
-         (light values in :root, dark overrides in .dark). The solid
-         600-shade action hues and text-white on them are correct in both
-         modes and stay literal; so do hilite and the accent rings — the
-         grid stays light (human decision 2026-12-24), and Grid's literals
-         are deliberately NOT tokenized. Var-backed tokens take no Tailwind
-         opacity modifiers. The text trio's keys are strong/body/muted so
-         the class names read text-strong/text-body/text-muted.
+         (light values in :root, dark overrides in .dark). Hilite and the
+         grid's paper/ink are var-backed per the 2026-12-26 amendment — the
+         former grid-stays-light scope of 2026-12-24 is dead: the puzzle's
+         paper now darkens with the chrome, and all ink on it is white in
+         dark mode. The solid 600-shade action hues and text-white on them
+         are correct in both modes and stay literal; so do the accent rings
+         and Grid's bg-black blocks and border-* boundaries (black reads on
+         the grey paper). Var-backed tokens take no Tailwind opacity
+         modifiers. The text trio's keys are strong/body/muted so the class
+         names read text-strong/text-body/text-muted.
          surface-strong started recipe-only (.btn-secondary in app.css)
          and was promoted to a token when the sweep found a component
          site needing it (BuilderToolbar's inactive preview). */
@@ -35,6 +38,7 @@ export default {
         strong: 'var(--c-text-strong)',
         body: 'var(--c-text-body)',
         muted: 'var(--c-text-muted)',
+        grid: { paper: 'var(--c-grid-paper)', ink: 'var(--c-grid-ink)' },
         primary: { DEFAULT: colors.blue[600], hover: colors.blue[700] },
         success: {
           DEFAULT: colors.green[600],
@@ -64,7 +68,7 @@ export default {
           border: 'var(--c-info-border)',
         },
         tool: { DEFAULT: colors.purple[600], hover: colors.purple[700] },
-        hilite: { selected: colors.yellow[400], word: colors.yellow[100] },
+        hilite: { selected: 'var(--c-hilite-selected)', word: 'var(--c-hilite-word)' },
         accent: {
           join: colors.blue[400],
           reattach: colors.amber[400],

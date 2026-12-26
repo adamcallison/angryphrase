@@ -36,15 +36,15 @@
       {#each vm.tiles as tile}
         <div
           class="flex h-12 w-10 items-center justify-center rounded border text-lg font-bold {tile.fixed
-            ? 'bg-gray-200 text-gray-500'
-            : 'bg-white text-gray-900 border-gray-400'}"
+            ? 'bg-surface-strong text-muted'
+            : 'bg-grid-paper text-grid-ink border-gray-400'}"
         >
           {tile.letter ?? ''}
         </div>
         {#if tile.separatorAfter === 'space'}
           <div class="w-4"></div>
         {:else if tile.separatorAfter === 'hyphen'}
-          <div class="px-1 font-bold text-gray-700">-</div>
+          <div class="px-1 font-bold text-body">-</div>
         {/if}
       {/each}
     </div>

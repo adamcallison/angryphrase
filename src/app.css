@@ -46,10 +46,12 @@
 
   /* Semantic theme palette (architecture.md §11, Style vocabulary): the --c-*
      family is the theme-flipping palette — light values here, dark overrides in
-     .dark below. Light equals the literals each var replaces. Grid.svelte and
-     the anagram tiles are deliberately NOT tokenized (the grid-stays-light
-     scope, human decision 2026-12-24): the puzzle renders on paper, the chrome
-     darkens around it. */
+     .dark below. Light equals the literals each var replaces. The grid's paper
+     and ink are tokenized too (2026-12-26, amending the grid-stays-light scope
+     of 2026-12-24: the puzzle's paper now darkens with the chrome, and the
+     anagram tiles flip with it); Grid's bg-black blocks and border-* boundaries
+     stay literal in both modes (black reads on the grey paper, human decisions
+     on record). */
   --c-page: #fff;
   --c-surface: #f9fafb;
   --c-surface-alt: #f3f4f6;
@@ -75,6 +77,23 @@
   --c-accent-join-surface: #eff6ff;
   --c-accent-reattach-surface: #fffbeb;
 
+  /* Grid paper & ink + hilite (2026-12-26 amendment, human decisions on
+     record): paper = ordinary cells + anagram-tile surfaces — the dark value
+     (#3b3b3b, .dark below) is sampled from Chromium's dark `field`, the
+     native fill of the app's background-less text inputs (2026-12-26), so the
+     cells read as the same colour as the text boxes. ink = every mark on the
+     paper (letters, cell numbers, space bars, hyphen glyphs) — light values
+     byte-equal to the replaced text-gray-800/bg-gray-800 literals, so light
+     mode stays pixel-identical. hilite = the yellow family's 400/100 light,
+     custom olive-golds dark — the deep palette yellows read orange at low
+     luminance, so the dark pair is hue-shifted to true yellow (~50°) at
+     matched loudness (human re-pick 2026-12-26) — so the now-white ink
+     reads on hilite cells. */
+  --c-grid-paper: #fff;
+  --c-grid-ink: #1f2937;
+  --c-hilite-selected: #facc15;
+  --c-hilite-word: #fef9c3;
+
   /* FilePicker's drag-over tint — a single-consumer pair consumed through
      arbitrary-value classes, the --toast-bottom-inset precedent
      (architecture.md §11, Style vocabulary). Light is exactly the former
@@ -98,7 +117,10 @@
 /* Dark palette (architecture.md §11, Style vocabulary): the dark-class
    overrides — each family member flips to the shade recorded there (surfaces
    and lines to the gray 600–950 range, text to the 100–400 range, severity
-   soft/soft-text/border to 900/100/700, accent surfaces to the 950 shade).
+   soft/soft-text/border to 900/100/700, accent surfaces to the 950 shade;
+   grid paper/ink and hilite per the 2026-12-26 amendment: #3b3b3b paper,
+   white ink, hue-shifted olive-golds — #8a7508 cursor, #66570c band —
+   not the palette yellows, which read orange at low luminance).
    Inert until themeBinding toggles the class on <html>. */
 .dark {
   color-scheme: dark;
@@ -129,6 +151,10 @@
   --c-accent-reattach-surface: #451a03;
   --c-dragover-bg: #172554;
   --c-dragover-border: #60a5fa;
+  --c-grid-paper: #3b3b3b;
+  --c-grid-ink: #fff;
+  --c-hilite-selected: #8a7508;
+  --c-hilite-word: #66570c;
 }
 
 /* Clue-panel auto-scroll motion pairing. scrollRowIntoView assigns
