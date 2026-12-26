@@ -1,6 +1,6 @@
 # angryphrase
 
-A client-only web app for building and solving cryptic-style crossword puzzles. Runs entirely in the browser, persists to `localStorage`, and ships as a **single self-contained HTML file** (all JS/CSS/favicon inlined; the only external network request is the Player's optional puzzle-URL import, issued only when you ask for it). No backend, no accounts.
+A client-only web app for building and solving cryptic-style crossword puzzles. Runs entirely in the browser, persists to `localStorage`, and ships as a **single self-contained HTML file** (all JS/CSS/favicon inlined; the only external network request is the Player's optional puzzle-URL import, issued only when you ask for it), plus a small set of **PWA sidecar files** (web-app manifest, service worker, icons) that make it installable as a Chrome app — launch plumbing only, and the HTML file works exactly the same without them. No backend, no accounts.
 
 Two top-level experiences, connected only via puzzle JSON — exported to and imported from your file system, or (Player side) fetched from a URL you supply:
 
@@ -9,9 +9,11 @@ Two top-level experiences, connected only via puzzle JSON — exported to and im
 
 ## Use it
 
-Hosted on GitHub Pages: **<https://adamcallison.github.io/angryphrase/>** — latest `main`. A build of the `development` branch is served at **<https://adamcallison.github.io/angryphrase/dev/>**; its version stamp carries an amber `development` label so the two builds are distinguishable at a glance.
+Hosted on GitHub Pages: **<https://adamcallison.github.io/angryphrase/>** — latest `main`. A build of the `development` branch is served at **<https://adamcallison.github.io/angryphrase/dev/>**; its version stamp carries an amber `development` label, and — if installed — it appears as its own app ("angryphrase dev"), so the two builds are distinguishable by the stamp inside the app and by name at the launcher level.
 
 Everything runs locally in your browser — puzzles you build and progress you make are stored in that browser's `localStorage`, so nothing leaves your machine. To move a puzzle between devices or share it with someone, use the Builder's export (or Player's import) and pass the JSON file along.
+
+**Install as an app (optional):** in Chrome, Edge, or another Chromium-based browser, use the install option in the address bar (or the browser's "Install page as app" menu item). The app gets its own window and taskbar/dock/launcher entry and works offline. This is the standard PWA mechanism, so it works on Windows, macOS, and Linux wherever a Chromium browser runs; Firefox doesn't support desktop PWA installs, but the site works there as a normal page. The dev-channel build installs as a separate app — "angryphrase dev", same logo — so you can keep both side by side.
 
 Quick tour:
 

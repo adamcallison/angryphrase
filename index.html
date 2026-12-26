@@ -29,6 +29,19 @@
         if (dark) document.documentElement.classList.add('dark');
       } catch (e) {}
     </script>
+    <!-- Chrome-app install layer (src/chrome-app/ owns the concept): the
+         PWA manifest link plus fail-open service-worker registration. A
+         missing worker (404, file://, unsupported browser) is caught and
+         ignored — the same silent-failure stance as the pre-paint theme
+         script above. -->
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('./sw.js').catch(function () {});
+        });
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>
