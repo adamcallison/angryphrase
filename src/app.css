@@ -82,15 +82,20 @@
      (#3b3b3b, .dark below) is sampled from Chromium's dark `field`, the
      native fill of the app's background-less text inputs (2026-12-26), so the
      cells read as the same colour as the text boxes. ink = every mark on the
-     paper (letters, cell numbers, space bars, hyphen glyphs) — light values
-     byte-equal to the replaced text-gray-800/bg-gray-800 literals, so light
-     mode stays pixel-identical. hilite = the yellow family's 400/100 light,
+     paper except the space bars (letters, cell numbers, hyphen glyphs — the
+     bars are the theme-pinned --c-grid-space beside this block, #000 in both
+     modes, 2026-12-27) — light values byte-equal to the replaced
+     text-gray-800/bg-gray-800 literals, so light mode stays pixel-identical
+     at the ink sites. hilite = the yellow family's 400/100 light,
      custom olive-golds dark — the deep palette yellows read orange at low
      luminance, so the dark pair is hue-shifted to true yellow (~50°) at
      matched loudness (human re-pick 2026-12-26) — so the now-white ink
      reads on hilite cells. */
   --c-grid-paper: #fff;
   --c-grid-ink: #1f2937;
+  /* Deliberately absent from .dark: the space bar renders this tone in both
+     modes; hyphen glyphs stay with ink. */
+  --c-grid-space: #000;
   --c-hilite-selected: #facc15;
   --c-hilite-word: #fef9c3;
 
