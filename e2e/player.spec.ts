@@ -150,6 +150,7 @@ test('player: anagram helper round trip', async ({ page }) => {
 
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Feline pet');
 
   await page.getByLabel('Your attempt:').fill('CAT');
   await expect(page.getByText('Entered: 3 / 3')).toBeVisible();

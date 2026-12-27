@@ -388,4 +388,25 @@ describe('deriveAnagramModalVM', () => {
       'none', 'space', 'none', 'hyphen', 'none', 'none', 'none',
     ]);
   });
+
+  it("deriveAnagramModalVM: clueText is the opened word's clue", () => {
+    const word = word3Across();
+    const modal = makeAnagramModal('', null);
+    const result = deriveAnagramModalVM({ anagramModal: modal, grid: grid3x3(), words: [word] });
+    assertOpen(result);
+    expect(result.clueText).toBe('Test clue');
+  });
+
+  it("deriveAnagramModalVM: chain modal shows the head clue, not the tail's", () => {
+    const head = word3AcrossHead();
+    const tail = word4DownTail();
+    const modal = makeAnagramModal('', null, head.key);
+    const result = deriveAnagramModalVM({
+      anagramModal: modal,
+      grid: grid4x4(),
+      words: [head, tail],
+    });
+    assertOpen(result);
+    expect(result.clueText).toBe('Head clue');
+  });
 });

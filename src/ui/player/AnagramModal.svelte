@@ -31,6 +31,8 @@
       </button>
     </div>
 
+    <p class="mb-4 text-base text-strong">{vm.clueText}</p>
+
     <!-- Tile row -->
     <div class="mb-4 flex w-fit flex-wrap border-t border-l border-gray-600">
       {#each vm.tiles as tile}
