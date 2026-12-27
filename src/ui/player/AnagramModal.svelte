@@ -32,20 +32,22 @@
     </div>
 
     <!-- Tile row -->
-    <div class="mb-4 flex flex-wrap items-center gap-1">
+    <div class="mb-4 flex w-fit flex-wrap border-t border-l border-gray-600">
       {#each vm.tiles as tile}
-        <div
-          class="flex h-12 w-10 items-center justify-center rounded border text-lg font-bold {tile.fixed
-            ? 'bg-surface-strong text-muted'
-            : 'bg-grid-paper text-grid-ink border-gray-400'}"
-        >
-          {tile.letter ?? ''}
+        <div class="relative h-10 w-10 border-b border-r border-gray-600 bg-grid-paper">
+          <span
+            class="absolute inset-0 flex items-center justify-center text-xl font-bold {tile.fixed
+              ? 'text-muted'
+              : 'text-grid-ink'}"
+          >
+            {tile.letter ?? ''}
+          </span>
+          {#if tile.separatorAfter === 'space'}
+            <div class="absolute right-0 top-0 z-grid-decor h-full w-0.5 translate-x-[calc(50%_+_1px)] bg-grid-space"></div>
+          {:else if tile.separatorAfter === 'hyphen'}
+            <div class="absolute right-0 top-0 z-grid-decor h-full w-5 translate-x-1/2 translate-y-[-3px] flex items-center justify-center text-5xl leading-none text-grid-ink">-</div>
+          {/if}
         </div>
-        {#if tile.separatorAfter === 'space'}
-          <div class="w-4"></div>
-        {:else if tile.separatorAfter === 'hyphen'}
-          <div class="px-1 font-bold text-body">-</div>
-        {/if}
       {/each}
     </div>
 
