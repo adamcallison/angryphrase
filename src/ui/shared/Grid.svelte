@@ -64,12 +64,12 @@
             <span class="absolute inset-0 flex items-center justify-center text-[calc(var(--grid-letter-font-ratio)*1cqi/var(--grid-size))] font-bold text-grid-ink">{cell.letter}</span>
           {/if}
           {#if cell.separatorRight === 'space'}
-            <div class="absolute right-0 top-0 z-grid-decor h-full w-0.5 translate-x-[calc(50%_+_1px)] bg-grid-ink"></div>
+            <div class="absolute right-0 top-0 z-grid-decor h-full w-0.5 translate-x-[calc(50%_+_1px)] bg-grid-space"></div>
           {:else if cell.separatorRight === 'hyphen'}
             <div class="absolute right-0 top-0 z-grid-decor h-full w-5 translate-x-1/2 translate-y-[-3px] flex items-center justify-center text-5xl leading-none text-grid-ink">-</div>
           {/if}
           {#if cell.separatorBottom === 'space'}
-            <div class="absolute bottom-0 left-0 z-grid-decor h-0.5 w-full translate-y-[calc(50%_+_1px)] bg-grid-ink"></div>
+            <div class="absolute bottom-0 left-0 z-grid-decor h-0.5 w-full translate-y-[calc(50%_+_1px)] bg-grid-space"></div>
           {:else if cell.separatorBottom === 'hyphen'}
             <div class="absolute bottom-0 left-0 z-grid-decor h-5 w-full translate-y-1/2 translate-x-[3px] flex items-center justify-center rotate-90 text-5xl leading-none text-grid-ink">-</div>
           {/if}

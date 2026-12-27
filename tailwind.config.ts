@@ -38,7 +38,7 @@ export default {
         strong: 'var(--c-text-strong)',
         body: 'var(--c-text-body)',
         muted: 'var(--c-text-muted)',
-        grid: { paper: 'var(--c-grid-paper)', ink: 'var(--c-grid-ink)' },
+        grid: { paper: 'var(--c-grid-paper)', ink: 'var(--c-grid-ink)', space: 'var(--c-grid-space)' },
         primary: { DEFAULT: colors.blue[600], hover: colors.blue[700] },
         success: {
           DEFAULT: colors.green[600],
