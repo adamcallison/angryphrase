@@ -31,7 +31,7 @@ Mechanical rules (layer matrix, banned non-null assertions, brand types, Svelte-
 - A new cross-slice persistence/notification rule lands in `src/ui/bindings/dispatchPolicies.ts` as a factory plus a registration entry — not as another inline block in the store's dispatch loop.
 - Puzzle-format changes bump the version and keep old versions readable: a field-adding version forks a parallel parse path sharing the sub-validators; a field-retiring version rejoins the legacy path (see `future_considerations.md` "Format versioning").
 - Bundled puzzles: drop a complete puzzle JSON into `src/assets/included_puzzles/`; it joins the bundle at the next build (invalid files are skipped with a warning, never crash boot).
-- Commits: lowercase, short one-line messages.
+- Commits: lowercase, short one-line messages. Agents don't commit or push by default — only when the human explicitly asks.
 
 ## Gotchas
 

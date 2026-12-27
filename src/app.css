@@ -17,11 +17,17 @@
   .btn-md { @apply px-4 py-2; }
   .btn-sm { @apply px-3 py-1.5; }
   .btn-hero { @apply px-6 py-12 text-xl font-bold; }
-  .btn-primary { @apply bg-primary text-white hover:bg-primary-hover; }
-  /* The theme-neutral recipes reference the --c-* vars directly (architecture.md
+  /* The recipe bodies reference the --c-* vars directly (architecture.md
      §11, Style vocabulary): recipe internals stay out of the Tailwind token
      namespace, and the recipes flip with the palette by construction. Light
-     values reproduce the former gray literals exactly. */
+     values reproduce the former literals exactly — gray for the neutral
+     recipes, the Tailwind 600/700 action hues for the solid ones (2026-12-27
+     solid-hue amendment), whose ink is the recipe-internal --c-on-solid. */
+  .btn-primary {
+    background-color: var(--c-primary);
+    color: var(--c-on-solid);
+  }
+  .btn-primary:hover { background-color: var(--c-primary-hover); }
   .btn-secondary {
     background-color: var(--c-surface-strong);
     color: var(--c-text-body);
@@ -32,10 +38,26 @@
     color: var(--c-text-body);
   }
   .btn-outline:hover { background-color: var(--c-surface-alt); }
-  .btn-danger { @apply bg-danger text-white hover:bg-danger-hover; }
-  .btn-success { @apply bg-success text-white hover:bg-success-hover; }
-  .btn-warning { @apply bg-warning text-white hover:bg-warning-hover; }
-  .btn-tool { @apply bg-tool text-white hover:bg-tool-hover; }
+  .btn-danger {
+    background-color: var(--c-danger);
+    color: var(--c-on-solid);
+  }
+  .btn-danger:hover { background-color: var(--c-danger-hover); }
+  .btn-success {
+    background-color: var(--c-success);
+    color: var(--c-on-solid);
+  }
+  .btn-success:hover { background-color: var(--c-success-hover); }
+  .btn-warning {
+    background-color: var(--c-warning);
+    color: var(--c-on-solid);
+  }
+  .btn-warning:hover { background-color: var(--c-warning-hover); }
+  .btn-tool {
+    background-color: var(--c-tool);
+    color: var(--c-on-solid);
+  }
+  .btn-tool:hover { background-color: var(--c-tool-hover); }
   .link { @apply text-xs underline; }
   .btn, .link, .focus-ring { @apply focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary; }
   .focus-ring-within { @apply outline outline-2 outline-offset-2 outline-primary; }
@@ -76,6 +98,25 @@
   --c-info-border: #93c5fd;
   --c-accent-join-surface: #eff6ff;
   --c-accent-reattach-surface: #fffbeb;
+
+  /* Solid action hues (architecture.md §11, Style vocabulary's 2026-12-27
+     solid-hue amendment): light byte-equal to the former Tailwind 600/700
+     literals, dark = custom desaturated dusted pairs — the recorded re-pick
+     after the 400/300 shades previewed too vibrant (hover lightens, and
+     each fill carries the gray-950 ink at 5.9:1 or better) — with
+     --c-on-solid ink — #fff light, gray-950 dark — replacing literal
+     text-white in the five solid recipes. */
+  --c-primary: #2563eb;
+  --c-primary-hover: #1d4ed8;
+  --c-success: #16a34a;
+  --c-success-hover: #15803d;
+  --c-danger: #dc2626;
+  --c-danger-hover: #b91c1c;
+  --c-warning: #d97706;
+  --c-warning-hover: #b45309;
+  --c-tool: #9333ea;
+  --c-tool-hover: #7e22ce;
+  --c-on-solid: #fff;
 
   /* Grid paper & ink + hilite (2026-12-26 amendment, human decisions on
      record): paper = ordinary cells + anagram-tile surfaces — the dark value
@@ -154,6 +195,17 @@
   --c-info-border: #1d4ed8;
   --c-accent-join-surface: #172554;
   --c-accent-reattach-surface: #451a03;
+  --c-primary: #7a9fcd;
+  --c-primary-hover: #90afd5;
+  --c-success: #5aaf79;
+  --c-success-hover: #6eb98a;
+  --c-danger: #ca7272;
+  --c-danger-hover: #d18585;
+  --c-warning: #c6a553;
+  --c-warning-hover: #ccaf66;
+  --c-tool: #a886cb;
+  --c-tool-hover: #b597d3;
+  --c-on-solid: #030712;
   --c-dragover-bg: #172554;
   --c-dragover-border: #60a5fa;
   --c-grid-paper: #3b3b3b;
