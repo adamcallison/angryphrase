@@ -95,11 +95,13 @@ const TOP_LEVEL_KEYS = new Set<string>([
   'grid',
   'words',
 ]);
-// v3 rides the incomplete shape with `symmetries`; every other accepted
-// version (1, 2, and — since the 2026-12-27 retirement of the field — 4)
-// keeps rejecting it as an unknown top-level field (each path passes its own
-// allowed-key set). v4 is the v1/v2 schema again.
+// Each accepted version path passes its own allowed-key set: v3 rides the
+// incomplete shape with `symmetries`; v5 (2026-12-27) adds a `builder`
+// section; every other accepted version (1, 2, and 4 — the v1/v2 schema
+// again) rejects both as unknown top-level fields.
 const V3_TOP_LEVEL_KEYS = new Set<string>([...TOP_LEVEL_KEYS, 'symmetries']);
+const V5_TOP_LEVEL_KEYS = new Set<string>([...TOP_LEVEL_KEYS, 'builder']);
+const BUILDER_SECTION_KEYS = new Set<string>(['symmetries']);
 const CELL_KEYS = new Set<string>([
   'black',
   'puzzleLetter',
@@ -212,6 +214,27 @@ function validateSymmetries(
   }
 
   return ok ? result : null;
+}
+
+// v5's builder section: required on incomplete (the displacedClues precedent —
+// the app always writes it, possibly []), forbidden on complete (enforced by
+// the caller). A plain object with a strict key set — future session
+// configuration lands there consciously — whose inner `symmetries` array
+// reuses the shared validator.
+function validateBuilderSection(
+  builder: unknown,
+  failures: ParseFailure[],
+): SymmetryKind[] | null {
+  if (!isPlainObject(builder)) {
+    failures.push({ message: 'builder is malformed.' });
+    return null;
+  }
+
+  for (const key of unknownKeys(builder, BUILDER_SECTION_KEYS)) {
+    failures.push({ message: `builder has unknown field "${key}".` });
+  }
+
+  return validateSymmetries(builder.symmetries, failures);
 }
 
 function validateGrid(
@@ -821,6 +844,47 @@ function parseV3Shape(parsed: Record<string, unknown>): ShapeResult {
   };
 }
 
+// The v5 path: the v1/v2/v4 flat shape plus a `builder` section carrying the
+// Builder's session configuration, so it never appears as loose puzzle
+// fields. The section is required on incomplete (the displacedClues
+// precedent) and forbidden on complete; its `symmetries` array is the parse
+// result's selection. Shares the sub-validators and header/core orchestration
+// exactly as the v3 path does.
+function parseV5Shape(parsed: Record<string, unknown>): ShapeResult {
+  const failures: ParseFailure[] = [];
+
+  validateTopLevelExtras(parsed, V5_TOP_LEVEL_KEYS, failures);
+
+  const header = validateHeader(parsed, failures);
+
+  if (header?.fileType === 'complete' && 'builder' in parsed) {
+    failures.push({ message: 'Complete puzzles must not include a builder section.' });
+  }
+
+  if (header === null) {
+    return { ok: false, failures };
+  }
+
+  const symmetries =
+    header.fileType === 'incomplete' ? validateBuilderSection(parsed.builder, failures) : [];
+  if (symmetries === null) {
+    return { ok: false, failures };
+  }
+
+  const core = parseCore(parsed, header, failures);
+  if (core === null) {
+    return { ok: false, failures };
+  }
+
+  return {
+    ok: true,
+    puzzle: core.puzzle,
+    fileType: header.fileType,
+    displacedClues: core.displacedClues,
+    symmetries,
+  };
+}
+
 export const parsePuzzleShape = (
   parsed: unknown,
 ):
@@ -837,6 +901,10 @@ export const parsePuzzleShape = (
     return parseV3Shape(parsed);
   }
 
+  if (parsed.version === 5) {
+    return parseV5Shape(parsed);
+  }
+
   return parseLegacyShape(parsed);
 };
 
@@ -844,6 +912,7 @@ function buildSerializedOutput(
   p: Puzzle,
   type: PuzzleFileType,
   displacedClues: DisplacedClue[],
+  symmetries: readonly SymmetryKind[],
 ) {
   const size = Number(p.gridSize);
   const grid: unknown[][] = p.grid.map((row) =>
@@ -870,11 +939,8 @@ function buildSerializedOutput(
           },
   }));
 
-  // v4 output never carries a `symmetries` key — the selection is Builder
-  // session configuration and lives in the builder-snapshot wrapper, not the
-  // puzzle wire format (retired 2026-12-27).
-  return {
-    version: 4,
+  const base = {
+    version: 5,
     type,
     key: p.key,
     gridSize: size,
@@ -882,24 +948,34 @@ function buildSerializedOutput(
     author: p.author,
     grid,
     words,
-    displacedClues: displacedClues.map((d) => ({
-      id: d.id,
-      clue: d.clue,
-      direction: d.direction,
-    })),
   };
+
+  // v5 output: the Builder's session configuration rides a dedicated
+  // `builder` section on incomplete files (never as loose puzzle fields);
+  // complete files carry neither the section nor displacedClues.
+  if (type === 'incomplete') {
+    return {
+      ...base,
+      displacedClues: displacedClues.map((d) => ({
+        id: d.id,
+        clue: d.clue,
+        direction: d.direction,
+      })),
+      builder: { symmetries: [...symmetries] },
+    };
+  }
+
+  return base;
 }
 
 export const serializeIncompleteShape = (
   p: Puzzle,
   displacedClues: DisplacedClue[],
+  symmetries: readonly SymmetryKind[],
 ): object => {
-  return buildSerializedOutput(p, 'incomplete', displacedClues);
+  return buildSerializedOutput(p, 'incomplete', displacedClues, symmetries);
 };
 
 export const serializeCompleteShape = (p: Puzzle): object => {
-  const { displacedClues: omittedClues, ...rest } =
-    buildSerializedOutput(p, 'complete', []);
-  void omittedClues;
-  return rest;
+  return buildSerializedOutput(p, 'complete', [], []);
 };

@@ -22,12 +22,15 @@ export type BuilderSnapshot = {
 };
 
 export function serializeBuilderSnapshot(state: BuilderState): string {
+  // Since format v5 the embedded puzzle's `builder` section owns the
+  // selection; the wrapper no longer writes its own symmetries field (two
+  // owners is the thing this codebase never tolerates). The read path still
+  // honours the field for interim v4-era snapshots.
   const wrapper = {
     version: 1,
     kind: 'builder-snapshot',
-    puzzle: serializeIncompleteShape(state.puzzle, state.displacedClues),
+    puzzle: serializeIncompleteShape(state.puzzle, state.displacedClues, state.symmetries),
     mode: state.mode,
-    symmetries: state.symmetries,
   };
   return JSON.stringify(wrapper);
 }

@@ -102,7 +102,7 @@ function validCompleteJson() {
 
 function invalidJson() {
   return JSON.stringify({
-    version: 5,
+    version: 6,
     type: 'incomplete',
     key: VALID_UUID,
     gridSize: 2,
@@ -408,17 +408,37 @@ describe('confirm-import-puzzle', () => {
     expect(result.state.symmetries).toEqual(['rot-90', 'mirror-diagonal']);
   });
 
-  it('v4 import resets the selection to [] (the selection is Builder-session configuration, not file content)', () => {
+  it('v4 import resets the selection to [] (v4 files carry nothing)', () => {
     const state = {
       ...blankState(),
       symmetries: ['rot-180', 'mirror-vertical'] as SymmetryKind[],
     };
-    const json = serializeIncomplete(state.puzzle, state.displacedClues);
+    // A genuine v4 file: the v1/v2 schema, no builder section.
+    const artifact = JSON.parse(
+      serializeIncomplete(state.puzzle, state.displacedClues, []),
+    ) as Record<string, unknown>;
+    artifact.version = 4;
+    delete artifact.builder;
+    const json = JSON.stringify(artifact);
     const intent = { target: 'builder' as const, kind: 'confirm-import-puzzle' as const, fileContent: json };
 
     const result = handleConfirmImportPuzzle(state, intent);
 
     expect(result.state.symmetries).toEqual([]);
+  });
+
+  it('v5 import restores the stored selection (the builder section crosses files)', () => {
+    const state = blankState();
+    const json = serializeIncomplete(
+      state.puzzle,
+      state.displacedClues,
+      ['rot-90', 'mirror-diagonal'],
+    );
+    const intent = { target: 'builder' as const, kind: 'confirm-import-puzzle' as const, fileContent: json };
+
+    const result = handleConfirmImportPuzzle(state, intent);
+
+    expect(result.state.symmetries).toEqual(['rot-90', 'mirror-diagonal']);
   });
 
   it('complete import yields an empty selection', () => {
@@ -461,7 +481,7 @@ describe('export-incomplete', () => {
 
     expect(result.events[0]).toMatchObject({
       kind: 'download',
-      content: serializeIncomplete(state.puzzle, state.displacedClues),
+      content: serializeIncomplete(state.puzzle, state.displacedClues, state.symmetries),
     });
   });
 
@@ -489,11 +509,11 @@ describe('export-incomplete', () => {
     expect(result.events).toHaveLength(1);
     expect(result.events[0]).toMatchObject({
       kind: 'download',
-      content: serializeIncomplete(state.puzzle, state.displacedClues),
+      content: serializeIncomplete(state.puzzle, state.displacedClues, state.symmetries),
     });
   });
 
-  it('exported incomplete content does not carry the stored selection (v4 has no symmetries field)', () => {
+  it('exported incomplete content carries the stored selection in the builder section', () => {
     const state = {
       ...blankState(),
       symmetries: ['rot-180', 'mirror-vertical'] as SymmetryKind[],
@@ -505,10 +525,11 @@ describe('export-incomplete', () => {
     const content = (result.events[0] as { kind: 'download'; content: string }).content;
     const artifact = JSON.parse(content) as Record<string, unknown>;
     expect(Object.keys(artifact)).not.toContain('symmetries');
+    expect(artifact.builder).toEqual({ symmetries: ['rot-180', 'mirror-vertical'] });
     const parsed = parsePuzzle(content);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.symmetries).toEqual([]);
+    expect(parsed.symmetries).toEqual(['rot-180', 'mirror-vertical']);
   });
 });
 
