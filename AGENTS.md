@@ -1,0 +1,41 @@
+# AGENTS.md
+
+## Overview
+
+Client-only web app (Svelte 5 runes + TypeScript, single-file Vite build) for building and solving cryptic crosswords. No backend; persistence is `localStorage` plus file export/import. Node ≥ 22 (`.nvmrc`).
+
+## Commands
+
+- Full gate: `npm run ci` (lint → typecheck → unit → build → e2e)
+- Lint: `npm run lint` — eslint (incl. the layer boundary matrix) + `madge --circular` + `knip --production`
+- Typecheck: `npm run typecheck` (svelte-check)
+- Unit tests: `npm run test`; one file: `npx vitest run test/domain/format/v1.test.ts`
+- E2e: `npm run test:e2e` — needs a one-time `npx playwright install chromium`; runs against the built artifact (`build && preview`), never the dev server
+- Dev: `npm run dev`; build: `npm run build` (single-file `dist/index.html` + PWA sidecars from `src/chrome-app/`)
+
+## The llmworkspace doc set
+
+`llmworkspace/architecture.md` and `llmworkspace/future_considerations.md` are the **live doc set**; everything else under `llmworkspace/` (including `archive/`) is ephemeral working material — audits, findings lists, design scratch.
+
+- **Never reference ephemeral docs from code, comments, test names, or the live docs** — not by path, filename, or finding/identifier numbers (no "the F5 audit", no "per <archived doc>"). Cite repo symbols/paths or named sections of the live doc set instead. The same applies to retired vocabularies (`FR-*`/`NFR-*`).
+- `architecture.md` describes the system **as built** and moves with the code: work that changes architecture, rules, or recorded decisions amends the relevant section in the same change. Read the section covering your change before starting.
+- Archiving a document that a live artefact still cites is a breaking change to the doc set — re-home the citation in the same commit.
+
+## Code conventions
+
+Mechanical rules (layer matrix, banned non-null assertions, brand types, Svelte-only-in-bindings) are ESLint-enforced from `tools/boundaries.js` — don't fight them, and route any exception through that spec plus a doc amendment, never an inline disable. The non-mechanical ones:
+
+- Reducers are pure: `(state, intent, deps) → { state, events }`; side effects exist only as `DomainEvent` data performed by the store. Toasts and modals are state, never imperative calls.
+- User-facing copy lives in `ui/bindings/viewmodels/` (render tables); domain and state layers export structured facts.
+- Builder-session configuration (e.g. `mode`, `symmetries`) persists in the builder-snapshot wrapper, never in the puzzle file format.
+- A new cross-slice persistence/notification rule lands in `src/ui/bindings/dispatchPolicies.ts` as a factory plus a registration entry — not as another inline block in the store's dispatch loop.
+- Puzzle-format changes bump the version and keep old versions readable: a field-adding version forks a parallel parse path sharing the sub-validators; a field-retiring version rejoins the legacy path (see `future_considerations.md` "Format versioning").
+- Bundled puzzles: drop a complete puzzle JSON into `src/assets/included_puzzles/`; it joins the bundle at the next build (invalid files are skipped with a warning, never crash boot).
+- Commits: lowercase, short one-line messages.
+
+## Gotchas
+
+- E2e locators are the accessible tree only (`getByRole`/`getByLabel`, zero `data-testid`); assertions are behaviour-only (text, names, enabled/disabled, download bytes) — never classes or layout.
+- The `development` branch deploys to `/dev/` **ungated** (build only; the test gate runs on `main`). Run `npm run ci` locally before pushing there — the pipeline will not catch failures.
+- `index.html`'s two inline `<head>` scripts are deliberate (pre-paint theme + service-worker registration). The theme script's blob validation must stay in lockstep with `parseAppSettings` — `test/ui/bindings/prePaintTheme.test.ts` pins them equal by executing the shipped script bytes, so change both together.
+- Tests mirror `src/` under `test/`, one file per source module; build-time globals (`__APP_COMMIT_HASH__` etc.) are ambient-declared in `src/vite-env.d.ts`.
