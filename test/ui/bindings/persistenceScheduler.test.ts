@@ -142,7 +142,7 @@ describe('persistenceScheduler.ts', () => {
 
     it('parseBuilderSnapshot: returns null on invalid mode value', () => {
       const puzzle = makeAllBlackPuzzle(7, 3);
-      const puzzleJson = JSON.parse(serializeIncomplete(puzzle, []));
+      const puzzleJson = JSON.parse(serializeIncomplete(puzzle, [], []));
       const json = JSON.stringify({ version: 1, kind: 'builder-snapshot', puzzle: puzzleJson, mode: 'invalid', subMode: 'none' });
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
       expect(parseBuilderSnapshot(json)).toBeNull();

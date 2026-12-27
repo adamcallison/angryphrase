@@ -27,7 +27,7 @@ Mechanical rules (layer matrix, banned non-null assertions, brand types, Svelte-
 
 - Reducers are pure: `(state, intent, deps) → { state, events }`; side effects exist only as `DomainEvent` data performed by the store. Toasts and modals are state, never imperative calls.
 - User-facing copy lives in `ui/bindings/viewmodels/` (render tables); domain and state layers export structured facts.
-- Builder-session configuration (e.g. `mode`, `symmetries`) persists in the builder-snapshot wrapper, never in the puzzle file format.
+- Builder-session state splits by class: `mode` is device-local (builder-snapshot wrapper only); the symmetry selection deliberately crosses incomplete files in the v5 `builder` section. Decide which class a new field belongs to before placing it (architecture.md §10).
 - A new cross-slice persistence/notification rule lands in `src/ui/bindings/dispatchPolicies.ts` as a factory plus a registration entry — not as another inline block in the store's dispatch loop.
 - Puzzle-format changes bump the version and keep old versions readable: a field-adding version forks a parallel parse path sharing the sub-validators; a field-retiring version rejoins the legacy path (see `future_considerations.md` "Format versioning").
 - Bundled puzzles: drop a complete puzzle JSON into `src/assets/included_puzzles/`; it joins the bundle at the next build (invalid files are skipped with a warning, never crash boot).

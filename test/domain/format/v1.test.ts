@@ -127,6 +127,19 @@ function makeValidV3Complete() {
   return data;
 }
 
+function makeValidV5Incomplete(symmetries: SymmetryKind[]) {
+  const data = makeValidIncomplete() as Record<string, unknown>;
+  data.version = 5;
+  data.builder = { symmetries };
+  return data;
+}
+
+function makeValidV5Complete() {
+  const data = makeValidComplete() as Record<string, unknown>;
+  data.version = 5;
+  return data;
+}
+
 function setAnswerLetterOrNull(cell: ReturnType<typeof Cell.white>, letter: string | null) {
   return letter === null ? cell : Cell.setAnswerLetter(cell, Letter.try(letter));
 }
@@ -267,9 +280,9 @@ describe('parsePuzzle', () => {
     expect(result.puzzle.words[0]!.clue).toBe('Head clue');
   });
 
-  it('parsePuzzle rejects unknown version 5', () => {
+  it('parsePuzzle rejects unknown version 6', () => {
     const data = makeValidIncomplete();
-    data.version = 5;
+    data.version = 6;
     const result = parsePuzzle(JSON.stringify(data));
 
     expect(result.ok).toBe(false);
@@ -678,6 +691,126 @@ describe('parsePuzzle', () => {
     expect(cell.marker.right).toBe('none');
   });
 
+  it('v5 incomplete parses with the selection from the builder section (order preserved)', () => {
+    const data = makeValidV5Incomplete(['mirror-vertical', 'rot-180']);
+    const result = parsePuzzle(JSON.stringify(data));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.fileType).toBe('incomplete');
+    expect(result.puzzle.key).toBe(PuzzleKey.try(VALID_UUID));
+    expect(result.symmetries).toEqual(['mirror-vertical', 'rot-180']);
+  });
+
+  it('v5 incomplete with an empty builder selection parses to []', () => {
+    const data = makeValidV5Incomplete([]);
+    const result = parsePuzzle(JSON.stringify(data));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.symmetries).toEqual([]);
+  });
+
+  it('v5 complete parses with symmetries: []', () => {
+    const data = makeValidV5Complete();
+    const result = parsePuzzle(JSON.stringify(data));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.fileType).toBe('complete');
+    expect(result.symmetries).toEqual([]);
+  });
+
+  it('a builder section on a v5 complete file fails', () => {
+    const data = makeValidV5Complete();
+    data.builder = { symmetries: ['rot-180'] };
+    const result = parsePuzzle(JSON.stringify(data));
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failures.map((f) => f.message)).toContain(
+      'Complete puzzles must not include a builder section.',
+    );
+  });
+
+  it('a builder section on a v1, v2, v3, or v4 file fails as an unknown top-level field', () => {
+    for (const version of [1, 2, 3, 4] as const) {
+      const data = makeValidIncomplete() as Record<string, unknown>;
+      data.version = version;
+      if (version === 3) data.symmetries = [];
+      data.builder = { symmetries: ['rot-180'] };
+      const result = parsePuzzle(JSON.stringify(data));
+
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.failures.map((f) => f.message)).toContain(
+        'Unknown top-level field "builder".',
+      );
+    }
+  });
+
+  it('a missing builder section on a v5 incomplete file fails', () => {
+    const data = makeValidIncomplete() as Record<string, unknown>;
+    data.version = 5;
+    const result = parsePuzzle(JSON.stringify(data));
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failures.map((f) => f.message)).toContain('builder is malformed.');
+  });
+
+  it('a non-object builder section on a v5 incomplete file fails', () => {
+    const data = makeValidIncomplete() as Record<string, unknown>;
+    data.version = 5;
+    data.builder = ['rot-180'];
+    const result = parsePuzzle(JSON.stringify(data));
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failures.map((f) => f.message)).toContain('builder is malformed.');
+  });
+
+  it('an unknown key inside the builder section fails', () => {
+    const data = makeValidV5Incomplete([]);
+    data.builder = { symmetries: [], mode: 'design' };
+    const result = parsePuzzle(JSON.stringify(data));
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failures.map((f) => f.message)).toContain(
+      'builder has unknown field "mode".',
+    );
+  });
+
+  it('missing symmetries inside the builder section fails', () => {
+    const data = makeValidIncomplete() as Record<string, unknown>;
+    data.version = 5;
+    data.builder = {};
+    const result = parsePuzzle(JSON.stringify(data));
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failures.map((f) => f.message)).toContain('symmetries is malformed.');
+  });
+
+  it('an unknown symmetry kind inside the builder section fails', () => {
+    const data = makeValidV5Incomplete(['rot-45' as SymmetryKind]);
+    const result = parsePuzzle(JSON.stringify(data));
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failures.map((f) => f.message)).toContain('symmetries is malformed.');
+  });
+
+  it('a duplicate symmetry kind inside the builder section fails', () => {
+    const data = makeValidV5Incomplete(['rot-180', 'rot-180']);
+    const result = parsePuzzle(JSON.stringify(data));
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failures.map((f) => f.message)).toContain('Duplicate symmetry kind: "rot-180".');
+  });
+
   it('v3 incomplete round-trips symmetries (order preserved)', () => {
     const selection: SymmetryKind[] = ['mirror-vertical', 'rot-180'];
     const data = makeValidV3Incomplete(selection);
@@ -810,14 +943,15 @@ describe('parsePuzzle', () => {
 });
 
 describe('serializeIncomplete', () => {
-  it('serializeIncomplete produces exactly the field set specified in architecture.md §10 (JSON shape) — version 4, no symmetries key', () => {
+  it('serializeIncomplete produces exactly the field set specified in architecture.md §10 (JSON shape) — version 5, builder section, no top-level symmetries', () => {
     const p = buildPuzzle('incomplete', [null, null], '');
     const displaced = [{ id: UUID_A, clue: 'Displaced clue', direction: 'across' as Direction }] as DisplacedClue[];
-    const json = serializeIncomplete(p, displaced);
+    const json = serializeIncomplete(p, displaced, ['rot-180']);
     const artifact = JSON.parse(json) as Record<string, unknown>;
-    expect(artifact.version).toBe(4);
+    expect(artifact.version).toBe(5);
     expect(Object.keys(artifact)).not.toContain('symmetries');
     expect('symmetries' in artifact).toBe(false);
+    expect(artifact.builder).toEqual({ symmetries: ['rot-180'] });
     const result = parsePuzzle(json);
 
     expect(result.ok).toBe(true);
@@ -825,7 +959,7 @@ describe('serializeIncomplete', () => {
     expect(result.fileType).toBe('incomplete');
     expect(result.displacedClues).toHaveLength(1);
     expect(result.displacedClues[0]!.clue).toBe('Displaced clue');
-    expect(result.symmetries).toEqual([]);
+    expect(result.symmetries).toEqual(['rot-180']);
   });
 
   it('round-trip: serializeIncomplete then parsePuzzle returns the same Puzzle key, gridSize, and displacedClue texts', () => {
@@ -852,7 +986,7 @@ describe('serializeIncomplete', () => {
       { id: UUID_A, clue: 'First displaced', direction: 'across' as Direction },
       { id: UUID_B, clue: 'Second displaced', direction: 'down' as Direction },
     ] as DisplacedClue[];
-    const json = serializeIncomplete(p, displaced);
+    const json = serializeIncomplete(p, displaced, ['mirror-vertical', 'rot-180']);
     const result = parsePuzzle(json);
 
     expect(result.ok).toBe(true);
@@ -860,13 +994,14 @@ describe('serializeIncomplete', () => {
     expect(result.puzzle.key).toBe(key);
     expect(result.puzzle.gridSize).toBe(size);
     expect(result.displacedClues.map((d) => d.clue)).toEqual(['First displaced', 'Second displaced']);
+    expect(result.symmetries).toEqual(['mirror-vertical', 'rot-180']);
   });
 
-  it('serializeIncomplete writes version 4', () => {
+  it('serializeIncomplete writes version 5', () => {
     const p = buildPuzzle('incomplete', [null, null], '');
-    const json = serializeIncomplete(p, []);
+    const json = serializeIncomplete(p, [], []);
 
-    expect(JSON.parse(json).version).toBe(4);
+    expect(JSON.parse(json).version).toBe(5);
   });
 
   it('round trip: v2 no-separator boundary survives serialize → parse', () => {
@@ -874,7 +1009,7 @@ describe('serializeIncomplete', () => {
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
 
-    const json = serializeIncomplete(parsed.puzzle, parsed.displacedClues);
+    const json = serializeIncomplete(parsed.puzzle, parsed.displacedClues, parsed.symmetries);
     const roundTrip = parsePuzzle(json);
     expect(roundTrip.ok).toBe(true);
     if (!roundTrip.ok) return;
@@ -885,15 +1020,16 @@ describe('serializeIncomplete', () => {
 });
 
 describe('serializeComplete', () => {
-  it('serializeComplete produces exactly the field set specified in architecture.md §10 (JSON shape) — no displacedClues, no symmetries', () => {
+  it('serializeComplete produces exactly the field set specified in architecture.md §10 (JSON shape) — no displacedClues, no symmetries, no builder section', () => {
     const p = buildPuzzle('complete', ['A', 'B'], 'Head clue');
     const json = serializeComplete(p);
     const parsed = JSON.parse(json);
 
     expect(parsed.type).toBe('complete');
-    expect(parsed.version).toBe(4);
+    expect(parsed.version).toBe(5);
     expect(parsed).not.toHaveProperty('displacedClues');
     expect(parsed).not.toHaveProperty('symmetries');
+    expect(parsed).not.toHaveProperty('builder');
     const result = parsePuzzle(json);
     expect(result.ok).toBe(true);
   });
@@ -966,8 +1102,8 @@ describe('serialize shape functions', () => {
       { id: UUID_A, clue: 'Displaced clue', direction: 'across' as Direction },
     ] as DisplacedClue[];
 
-    const shape = serializeIncompleteShape(p, displaced);
-    expect(JSON.stringify(shape, null, 0)).toBe(serializeIncomplete(p, displaced));
+    const shape = serializeIncompleteShape(p, displaced, ['rot-180']);
+    expect(JSON.stringify(shape, null, 0)).toBe(serializeIncomplete(p, displaced, ['rot-180']));
   });
 
   it('serializeCompleteShape returns an object whose JSON.stringify matches serializeComplete byte-for-byte', () => {
@@ -977,20 +1113,21 @@ describe('serialize shape functions', () => {
     expect(JSON.stringify(shape, null, 0)).toBe(serializeComplete(p));
   });
 
-  it('serializeCompleteShape writes version 4 and omits symmetries', () => {
+  it('serializeCompleteShape writes version 5 and omits symmetries and the builder section', () => {
     const p = buildPuzzle('complete', ['A', 'B'], 'Head clue');
 
     const shape = serializeCompleteShape(p) as Record<string, unknown>;
-    expect(shape.version).toBe(4);
+    expect(shape.version).toBe(5);
     expect('symmetries' in shape).toBe(false);
+    expect('builder' in shape).toBe(false);
   });
 
   it('serializeIncompleteShape omits no fields that serializeIncomplete emits', () => {
     const p = buildPuzzle('incomplete', [null, null], '');
     const displaced = [{ id: UUID_A, clue: 'DC', direction: 'across' as Direction }] as DisplacedClue[];
 
-    const shape = serializeIncompleteShape(p, displaced);
-    const parsed = JSON.parse(serializeIncomplete(p, displaced));
+    const shape = serializeIncompleteShape(p, displaced, ['rot-180']);
+    const parsed = JSON.parse(serializeIncomplete(p, displaced, ['rot-180']));
     expect(shape).toEqual(parsed);
   });
 });

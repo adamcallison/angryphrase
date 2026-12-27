@@ -55,7 +55,7 @@ export function handleReportPickFailure(state: BuilderState): ReducerResult<Buil
 }
 
 export function handleExportIncomplete(state: BuilderState): ReducerResult<BuilderState> {
-  const content = serializeIncomplete(state.puzzle, state.displacedClues);
+  const content = serializeIncomplete(state.puzzle, state.displacedClues, state.symmetries);
   const filename = Filename.incomplete(state.puzzle.key);
   return Result.withEvents(state, [
     {

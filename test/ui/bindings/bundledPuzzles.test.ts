@@ -76,7 +76,7 @@ describe('bundledPuzzles.ts', () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const puzzle = makeCompletePuzzle(2, 3);
       const files: Record<string, string> = {
-        '../../assets/included_puzzles/work-in-progress.json': serializeIncomplete(puzzle, []),
+        '../../assets/included_puzzles/work-in-progress.json': serializeIncomplete(puzzle, [], []),
       };
 
       const bundled = parseBundledPuzzles(files);
