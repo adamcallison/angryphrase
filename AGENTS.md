@@ -19,12 +19,14 @@ Client-only web app (Svelte 5 runes + TypeScript, single-file Vite build) for bu
 
 - **Never reference ephemeral docs from code, comments, test names, or the live docs** — not by path, filename, or finding/identifier numbers (no "the F5 audit", no "per <archived doc>"). Cite repo symbols/paths or named sections of the live doc set instead. The same applies to retired vocabularies (`FR-*`/`NFR-*`).
 - `architecture.md` describes the system **as built** and moves with the code: work that changes architecture, rules, or recorded decisions amends the relevant section in the same change. Read the section covering your change before starting.
+- A repo rule never silently widens an assigned unit's stated scope. When the two conflict — the rule above says a change must amend `architecture.md`, but the unit's file list excludes it — surface the conflict to whoever issued the unit; don't resolve it by editing outside the stated scope. Edits beyond that scope sit outside the review the unit will get.
 - Archiving a document that a live artefact still cites is a breaking change to the doc set — re-home the citation in the same commit.
 
 ## Code conventions
 
 Mechanical rules (layer matrix, banned non-null assertions, brand types, Svelte-only-in-bindings) are ESLint-enforced from `tools/boundaries.js` — don't fight them, and route any exception through that spec plus a doc amendment, never an inline disable. The non-mechanical ones:
 
+- Pick the architecturally clean change over the minimum-diff one — the repo optimises for change-cost-next, not lines-saved-now. If the clean fix is genuinely disproportionate, surface the trade-off to the human rather than silently shipping the workaround.
 - Reducers are pure: `(state, intent, deps) → { state, events }`; side effects exist only as `DomainEvent` data performed by the store. Toasts and modals are state, never imperative calls.
 - User-facing copy lives in `ui/bindings/viewmodels/` (render tables); domain and state layers export structured facts.
 - Builder-session state splits by class: `mode` is device-local (builder-snapshot wrapper only); the symmetry selection deliberately crosses incomplete files in the v5 `builder` section. Decide which class a new field belongs to before placing it (architecture.md §10).
