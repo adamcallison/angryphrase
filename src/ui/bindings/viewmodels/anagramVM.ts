@@ -5,6 +5,8 @@ import type { AnagramModalState } from '../../../player/state/state';
 import type { AnagramInputRejection } from '../../../domain/anagram/Anagram';
 import { Anagram } from '../../../domain/anagram/Anagram';
 import { ChainIndex } from '../../../domain/chain/ChainIndex';
+import { DisplayClue } from '../../../domain/chain/DisplayClue';
+import { renderDisplayClue } from './clueCopy';
 
 type AnagramTileVM = {
   position: number;
@@ -14,6 +16,7 @@ type AnagramTileVM = {
 };
 
 export type AnagramModalVM = {
+  clueText: string;
   wordLength: number;
   tiles: AnagramTileVM[];
   input: string;
@@ -104,6 +107,7 @@ export function deriveAnagramModalVM(input: {
   const scrambleEnabled = inputValid && entries.some((e) => !e.fixed);
 
   return {
+    clueText: renderDisplayClue(DisplayClue.forWord(index, head)),
     wordLength: totalLength,
     tiles,
     input: anagramModal.input,
