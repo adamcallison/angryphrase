@@ -6,7 +6,7 @@ import { PuzzleKey } from '../../domain/puzzle/PuzzleKey';
 import type { GridSize } from '../../domain/grid/GridSize';
 import type { Letter } from '../../domain/letter/Letter';
 import type { DisplacedClue } from '../../domain/builder/DisplacedClue';
-import type { SymmetryKind } from '../../domain/grid/Symmetry';
+import { Symmetry, type SymmetryKind } from '../../domain/grid/Symmetry';
 import type { SettingsState } from '../../app/state/settings';
 
 import { GridSize as GridSizeCtor } from '../../domain/grid/GridSize';
@@ -25,10 +25,32 @@ export function serializeBuilderSnapshot(state: BuilderState): string {
   const wrapper = {
     version: 1,
     kind: 'builder-snapshot',
-    puzzle: serializeIncompleteShape(state.puzzle, state.displacedClues, state.symmetries),
+    puzzle: serializeIncompleteShape(state.puzzle, state.displacedClues),
     mode: state.mode,
+    symmetries: state.symmetries,
   };
   return JSON.stringify(wrapper);
+}
+
+// The wrapper's symmetries field (2026-12-27, format v4): present → validated
+// strictly (array of distinct Symmetry kinds, else the blob is corrupt and
+// rejected whole); absent → the embedded parse result's selection stands in
+// (v3-era snapshots carry the selection inside the embedded v3 puzzle).
+function readWrapperSymmetries(raw: unknown, fallback: SymmetryKind[]): SymmetryKind[] | null {
+  if (raw === undefined) {
+    return fallback;
+  }
+  if (!Array.isArray(raw)) {
+    return null;
+  }
+  const seen = new Set<SymmetryKind>();
+  for (const entry of raw) {
+    if (!Symmetry.isKind(entry) || seen.has(entry)) {
+      return null;
+    }
+    seen.add(entry);
+  }
+  return [...seen];
 }
 
 export function parseBuilderSnapshot(blob: string): BuilderSnapshot | null {
@@ -43,7 +65,7 @@ export function parseBuilderSnapshot(blob: string): BuilderSnapshot | null {
     return null;
   }
 
-  const w = snap as { kind?: unknown; version?: unknown; puzzle?: unknown; mode?: unknown };
+  const w = snap as { kind?: unknown; version?: unknown; puzzle?: unknown; mode?: unknown; symmetries?: unknown };
   if (w.kind !== 'builder-snapshot' || w.version !== 1) return null;
 
   const puzzleParsed = w.puzzle;
@@ -57,11 +79,16 @@ export function parseBuilderSnapshot(blob: string): BuilderSnapshot | null {
     return null;
   }
 
+  const symmetries = readWrapperSymmetries(w.symmetries, result.symmetries);
+  if (symmetries === null) {
+    return null;
+  }
+
   return {
     puzzle: result.puzzle,
     displacedClues: result.displacedClues,
     mode,
-    symmetries: result.symmetries,
+    symmetries,
   };
 }
 

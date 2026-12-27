@@ -28,9 +28,8 @@ export const parsePuzzle = (json: string): Result => {
 export const serializeIncomplete = (
   p: Puzzle,
   displacedClues: DisplacedClue[],
-  symmetries: readonly SymmetryKind[],
 ): string => {
-  return JSON.stringify(serializeIncompleteShape(p, displacedClues, symmetries), null, 0);
+  return JSON.stringify(serializeIncompleteShape(p, displacedClues), null, 0);
 };
 
 export const serializeComplete = (p: Puzzle): string => {

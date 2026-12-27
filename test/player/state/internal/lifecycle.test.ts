@@ -75,7 +75,7 @@ function parsedPuzzle() {
 
 describe('handleImportPuzzle', () => {
   it('import-puzzle: valid complete file → solving phase + load-player-progress event', () => {
-    const result = handleImportPuzzle({ kind: 'import-puzzle', target: 'player', fileContent: makeCompleteFixture() });
+    const result = handleImportPuzzle(PlayerState.importScreen(), { kind: 'import-puzzle', target: 'player', fileContent: makeCompleteFixture() });
 
     expect(result.state.phase).toBe('solving');
     expect(result.events).toHaveLength(1);
@@ -83,7 +83,7 @@ describe('handleImportPuzzle', () => {
   });
 
   it('import-puzzle: valid complete file → checkResult null, anagram null, cursor null', () => {
-    const result = handleImportPuzzle({ kind: 'import-puzzle', target: 'player', fileContent: makeCompleteFixture() });
+    const result = handleImportPuzzle(PlayerState.importScreen(), { kind: 'import-puzzle', target: 'player', fileContent: makeCompleteFixture() });
 
     expect(result.state.phase).toBe('solving');
     if (result.state.phase !== 'solving') throw new Error('expected solving');
@@ -93,7 +93,7 @@ describe('handleImportPuzzle', () => {
   });
 
   it('import-puzzle: valid complete file → puzzle.key preserved from file', () => {
-    const result = handleImportPuzzle({ kind: 'import-puzzle', target: 'player', fileContent: makeCompleteFixture() });
+    const result = handleImportPuzzle(PlayerState.importScreen(), { kind: 'import-puzzle', target: 'player', fileContent: makeCompleteFixture() });
 
     expect(result.state.phase).toBe('solving');
     if (result.state.phase !== 'solving') throw new Error('expected solving');
@@ -101,7 +101,7 @@ describe('handleImportPuzzle', () => {
   });
 
   it('import-puzzle: parse failure → toast carrying the parse-failures fact, phase import', () => {
-    const result = handleImportPuzzle({ kind: 'import-puzzle', target: 'player', fileContent: 'not json' });
+    const result = handleImportPuzzle(PlayerState.importScreen(), { kind: 'import-puzzle', target: 'player', fileContent: 'not json' });
 
     expect(result.state.phase).toBe('import');
     expect(result.events).toHaveLength(1);
@@ -113,7 +113,7 @@ describe('handleImportPuzzle', () => {
   });
 
   it('import-puzzle: parse failure → state is phase=import with lastImportReject as the parse-failures fact', () => {
-    const result = handleImportPuzzle({ kind: 'import-puzzle', target: 'player', fileContent: '{\"version\":4}' });
+    const result = handleImportPuzzle(PlayerState.importScreen(), { kind: 'import-puzzle', target: 'player', fileContent: '{\"version\":5}' });
 
     expect(result.state.phase).toBe('import');
     if (result.state.phase !== 'import') throw new Error('expected import');
@@ -144,7 +144,7 @@ describe('handleImportPuzzle', () => {
   });
 
   it('import-puzzle: malformed JSON → toast with the "File is not valid JSON." fact', () => {
-    const result = handleImportPuzzle({ kind: 'import-puzzle', target: 'player', fileContent: '{ invalid' });
+    const result = handleImportPuzzle(PlayerState.importScreen(), { kind: 'import-puzzle', target: 'player', fileContent: '{ invalid' });
 
     expect(result.events[0]).toEqual({
       kind: 'toast',
@@ -178,7 +178,7 @@ describe('handleImportPuzzle', () => {
       displacedClues: [],
     });
 
-    const result = handleImportPuzzle({ kind: 'import-puzzle', target: 'player', fileContent: incomplete });
+    const result = handleImportPuzzle(PlayerState.importScreen(), { kind: 'import-puzzle', target: 'player', fileContent: incomplete });
 
     expect(result.events[0]).toEqual({
       kind: 'toast',
@@ -212,7 +212,7 @@ describe('handleImportPuzzle', () => {
       displacedClues: [],
     });
 
-    const result = handleImportPuzzle({ kind: 'import-puzzle', target: 'player', fileContent: incomplete });
+    const result = handleImportPuzzle(PlayerState.importScreen(), { kind: 'import-puzzle', target: 'player', fileContent: incomplete });
 
     expect(result.state.phase).toBe('import');
     if (result.state.phase !== 'import') throw new Error('expected import');
@@ -244,26 +244,27 @@ describe('handleImportPuzzle', () => {
       displacedClues: [],
     });
 
-    const result = handleImportPuzzle({ kind: 'import-puzzle', target: 'player', fileContent: incomplete });
+    const result = handleImportPuzzle(PlayerState.importScreen(), { kind: 'import-puzzle', target: 'player', fileContent: incomplete });
 
     expect(result.state.phase).toBe('import');
   });
 
   it('import-puzzle: success emits exactly one event (load-player-progress), no toast', () => {
-    const result = handleImportPuzzle({ kind: 'import-puzzle', target: 'player', fileContent: makeCompleteFixture() });
+    const result = handleImportPuzzle(PlayerState.importScreen(), { kind: 'import-puzzle', target: 'player', fileContent: makeCompleteFixture() });
 
     expect(result.events).toHaveLength(1);
     expect(result.events[0]!.kind).toBe('load-player-progress');
   });
 
-  it('import-puzzle: from a solving-phase state, success REPLACES state (does not merge)', () => {
-    const previous = PlayerState.loaded(parsedPuzzle());
-    const result = handleImportPuzzle({ kind: 'import-puzzle', target: 'player', fileContent: makeCompleteFixture() });
+  it('import-puzzle: solving phase is no-op (defensive)', () => {
+    const state = PlayerState.loaded(parsedPuzzle());
+    const result = handleImportPuzzle(
+      state,
+      { kind: 'import-puzzle', target: 'player', fileContent: makeCompleteFixture() },
+    );
 
-    expect(result.state.phase).toBe('solving');
-    if (result.state.phase !== 'solving') throw new Error('expected solving');
-    expect(result.state.puzzle.key).toBe(parsedPuzzle().key);
-    expect(result.state).not.toBe(previous);
+    expect(result.state).toBe(state);
+    expect(result.events).toEqual([]);
   });
 });
 

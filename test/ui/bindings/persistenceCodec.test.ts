@@ -103,7 +103,7 @@ function makeCompletePuzzle(seed: number): PuzzleType {
 
 describe('persistenceCodec.ts', () => {
   describe('serializeBuilderSnapshot + parseBuilderSnapshot', () => {
-    it('serializeBuilderSnapshot: output JSON has version=1, kind="builder-snapshot", mode from state.mode and no subMode field', () => {
+    it('serializeBuilderSnapshot: output JSON has version=1, kind="builder-snapshot", mode from state.mode, symmetries from state.symmetries, and no subMode field', () => {
       const state = makeBuilderState(1, {
         mode: 'fill',
         subMode: { kind: 'join', source: { startRow: Row.of(0), startCol: Col.of(0), direction: 'across' } },
@@ -113,6 +113,7 @@ describe('persistenceCodec.ts', () => {
       expect(parsed.version).toBe(1);
       expect(parsed.kind).toBe('builder-snapshot');
       expect(parsed.mode).toBe('fill');
+      expect(parsed.symmetries).toEqual([]);
       expect(parsed.subMode).toBeUndefined();
     });
 
@@ -148,8 +149,8 @@ describe('persistenceCodec.ts', () => {
       const stringifySpy = vi.spyOn(JSON, 'stringify').mockImplementation((...args) => originalStringify(...args));
       let shapeRef: unknown;
       const originalSerialize = serializeIncompleteShape;
-      const shapeSpy = vi.spyOn(v1, 'serializeIncompleteShape').mockImplementation((p, clues, symmetries) => {
-        shapeRef = originalSerialize(p, clues, symmetries);
+      const shapeSpy = vi.spyOn(v1, 'serializeIncompleteShape').mockImplementation((p, clues) => {
+        shapeRef = originalSerialize(p, clues);
         return shapeRef as object;
       });
       serializeBuilderSnapshot(state);
@@ -165,7 +166,7 @@ describe('persistenceCodec.ts', () => {
       const wrapperObj = {
         version: 1,
         kind: 'builder-snapshot',
-        puzzle: serializeIncompleteShape(puzzle, [], []),
+        puzzle: serializeIncompleteShape(puzzle, []),
         mode: 'design' as const,
       };
       const blob = JSON.stringify(wrapperObj);
@@ -184,7 +185,7 @@ describe('persistenceCodec.ts', () => {
       const state = makeBuilderState(12, { mode: 'fill', puzzle });
       const json = serializeBuilderSnapshot(state);
       const wrapper = JSON.parse(json) as { puzzle: unknown };
-      expect(JSON.stringify(wrapper.puzzle)).toBe(serializeIncomplete(puzzle, [], []));
+      expect(JSON.stringify(wrapper.puzzle)).toBe(serializeIncomplete(puzzle, []));
     });
 
     it('parseBuilderSnapshot: invalid embedded puzzle (rejected by parsePuzzleShape) returns null', () => {
@@ -206,24 +207,76 @@ describe('persistenceCodec.ts', () => {
       expect(parseBuilderSnapshot(blob)).toBeNull();
     });
 
-    it('parseBuilderSnapshot: a snapshot round-trip carries the selection', () => {
+    it('parseBuilderSnapshot: a snapshot round-trip carries the wrapper-level selection', () => {
       const selection: SymmetryKind[] = ['rot-180', 'mirror-vertical'];
       const state = { ...makeBuilderState(16), symmetries: selection };
-      const result = parseBuilderSnapshot(serializeBuilderSnapshot(state));
+      const json = serializeBuilderSnapshot(state);
+      const parsed = JSON.parse(json);
+      // The wrapper owns the selection; the embedded v4 puzzle never carries it.
+      expect(parsed.symmetries).toEqual(['rot-180', 'mirror-vertical']);
+      expect('symmetries' in parsed.puzzle).toBe(false);
+      const result = parseBuilderSnapshot(json);
       expect(result).not.toBeNull();
       expect(result?.symmetries).toEqual(['rot-180', 'mirror-vertical']);
     });
 
-    it('parseBuilderSnapshot: an old-shape blob (v2 embedded puzzle, no symmetries field) restores an empty selection', () => {
+    it('parseBuilderSnapshot: a v3-era snapshot (selection only inside the embedded v3 puzzle) still restores it', () => {
+      const selection: SymmetryKind[] = ['rot-90', 'mirror-diagonal'];
+      const state = makeBuilderState(18, { mode: 'fill' });
+      const wrapper = JSON.parse(serializeBuilderSnapshot(state)) as {
+        puzzle: Record<string, unknown>;
+        symmetries?: unknown;
+      };
+      // Pre-v4-era blob shape: no wrapper symmetries field; the selection
+      // rides the embedded v3 puzzle's own symmetries field.
+      delete wrapper.symmetries;
+      wrapper.puzzle.version = 3;
+      wrapper.puzzle.symmetries = selection;
+      const result = parseBuilderSnapshot(JSON.stringify(wrapper));
+      expect(result).not.toBeNull();
+      expect(result?.symmetries).toEqual(['rot-90', 'mirror-diagonal']);
+    });
+
+    it('parseBuilderSnapshot: absent wrapper symmetries with a non-v3 embedded puzzle restores []', () => {
+      const state = makeBuilderState(17, { mode: 'fill' });
+      const wrapper = JSON.parse(serializeBuilderSnapshot(state)) as {
+        puzzle: Record<string, unknown>;
+        symmetries?: unknown;
+      };
+      delete wrapper.symmetries;
+      // The embedded puzzle is a v4 (symmetry-free) shape — no fallback source.
+      expect('symmetries' in wrapper.puzzle).toBe(false);
+      const result = parseBuilderSnapshot(JSON.stringify(wrapper));
+      expect(result).not.toBeNull();
+      expect(result?.symmetries).toEqual([]);
+    });
+
+    it('parseBuilderSnapshot: an old-shape blob (v2 embedded puzzle, no wrapper symmetries field) restores an empty selection', () => {
       const state = makeBuilderState(17, { mode: 'fill' });
       const wrapper = JSON.parse(serializeBuilderSnapshot(state)) as {
         puzzle: { version?: unknown; symmetries?: unknown };
+        symmetries?: unknown;
       };
+      delete wrapper.symmetries;
       delete wrapper.puzzle.symmetries;
       wrapper.puzzle.version = 2;
       const result = parseBuilderSnapshot(JSON.stringify(wrapper));
       expect(result).not.toBeNull();
       expect(result?.symmetries).toEqual([]);
+    });
+
+    it('parseBuilderSnapshot: an invalid wrapper symmetries field rejects the blob whole (bad kind, duplicate, non-array)', () => {
+      const state = makeBuilderState(19, { mode: 'fill' });
+      const base = JSON.parse(serializeBuilderSnapshot(state)) as Record<string, unknown>;
+
+      const badKind = { ...base, symmetries: ['rot-45'] };
+      expect(parseBuilderSnapshot(JSON.stringify(badKind))).toBeNull();
+
+      const duplicate = { ...base, symmetries: ['rot-180', 'rot-180'] };
+      expect(parseBuilderSnapshot(JSON.stringify(duplicate))).toBeNull();
+
+      const notArray = { ...base, symmetries: 'rot-180' };
+      expect(parseBuilderSnapshot(JSON.stringify(notArray))).toBeNull();
     });
 
     it('serializeBuilderSnapshot output remains byte-equivalent to a parsePuzzle(serializeIncomplete(...)) round-trip', () => {
@@ -233,8 +286,9 @@ describe('persistenceCodec.ts', () => {
       const expected = JSON.stringify({
         version: 1,
         kind: 'builder-snapshot',
-        puzzle: JSON.parse(serializeIncomplete(puzzle, state.displacedClues, state.symmetries)),
+        puzzle: JSON.parse(serializeIncomplete(puzzle, state.displacedClues)),
         mode: 'design',
+        symmetries: state.symmetries,
       });
       expect(json).toBe(expected);
     });
@@ -382,7 +436,7 @@ describe('persistenceCodec.ts', () => {
       const blob = JSON.stringify({
         version: 1,
         kind: 'player-session',
-        puzzle: serializeIncompleteShape(makeAllBlackPuzzle(23, 3), [], []),
+        puzzle: serializeIncompleteShape(makeAllBlackPuzzle(23, 3), []),
       });
       expect(parsePlayerSession(blob)).toBeNull();
       expect(warnSpy).not.toHaveBeenCalled();
@@ -481,7 +535,7 @@ describe('persistenceCodec.ts', () => {
         blob: JSON.stringify({
           version: 1,
           kind: 'builder-snapshot',
-          puzzle: JSON.parse(serializeIncomplete(makeAllBlackPuzzle(7, 3), [], [])),
+          puzzle: JSON.parse(serializeIncomplete(makeAllBlackPuzzle(7, 3), [])),
           mode: 'invalid',
         }),
       },
@@ -606,7 +660,7 @@ describe('persistenceCodec.ts', () => {
       const blob = JSON.stringify({
         version: 1,
         kind: 'builder-snapshot',
-        puzzle: JSON.parse(serializeIncomplete(makeAllBlackPuzzle(7, 3), [], [])),
+        puzzle: JSON.parse(serializeIncomplete(makeAllBlackPuzzle(7, 3), [])),
         mode: 'invalid',
       });
       expect(parseBuilderSnapshot(blob)).toBeNull();

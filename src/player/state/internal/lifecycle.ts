@@ -10,8 +10,22 @@ import { Row } from '../../../domain/grid/Row';
 import { Col } from '../../../domain/grid/Col';
 
 export function handleImportPuzzle(
+  state: PlayerState,
   intent: PlayerIntentOf<'import-puzzle'>,
 ): ReducerResult<PlayerState> {
+  // Phase guard, the confirm-reset-player pattern. The player-persistence
+  // policy (dispatchPolicies.ts) keys on phase *transitions*, so a same-phase
+  // puzzle swap (solving → solving with a different puzzle) is invisible to
+  // it: the session blob would keep pointing at the old puzzle and the old
+  // puzzle's pending debounced save would be coalesced away by the new key's
+  // save. No-op outside the import phase forces any future puzzle-swap
+  // feature (e.g. shareable puzzle URLs) through the import phase, where the
+  // exit-flush and session-clear run correctly. Defensive today: no UI
+  // dispatches import-puzzle while solving.
+  if (state.phase !== 'import') {
+    return Result.ok(state);
+  }
+
   const result = parsePuzzle(intent.fileContent);
   if (!result.ok) {
     const errors = result.failures.map((f) => f.message);

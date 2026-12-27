@@ -158,7 +158,7 @@ function buildPuzzle(
 }
 
 function makeChainFixture(
-  version: 1 | 2,
+  version: 1 | 2 | 4,
   boundary: 'empty' | 'hyphen' = 'empty',
   direction: 'across' | 'down' = 'across',
 ) {
@@ -267,9 +267,9 @@ describe('parsePuzzle', () => {
     expect(result.puzzle.words[0]!.clue).toBe('Head clue');
   });
 
-  it('parsePuzzle rejects unknown version 4', () => {
+  it('parsePuzzle rejects unknown version 5', () => {
     const data = makeValidIncomplete();
-    data.version = 4;
+    data.version = 5;
     const result = parsePuzzle(JSON.stringify(data));
 
     expect(result.ok).toBe(false);
@@ -632,10 +632,56 @@ describe('parsePuzzle', () => {
     expect(result.puzzle.key).toBe(PuzzleKey.try(VALID_UUID));
   });
 
+  it('v4 incomplete parses with symmetries: [] (v4 is the v1/v2 schema again)', () => {
+    const data = makeValidIncomplete() as Record<string, unknown>;
+    data.version = 4;
+    const result = parsePuzzle(JSON.stringify(data));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.fileType).toBe('incomplete');
+    expect(result.puzzle.key).toBe(PuzzleKey.try(VALID_UUID));
+    expect(result.symmetries).toEqual([]);
+  });
+
+  it('v4 complete parses with symmetries: []', () => {
+    const data = makeValidComplete() as Record<string, unknown>;
+    data.version = 4;
+    const result = parsePuzzle(JSON.stringify(data));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.fileType).toBe('complete');
+    expect(result.symmetries).toEqual([]);
+  });
+
+  it('symmetries on a v4 file fails as an unknown top-level field', () => {
+    const data = makeValidIncomplete() as Record<string, unknown>;
+    data.version = 4;
+    data.symmetries = ['rot-180'];
+    const result = parsePuzzle(JSON.stringify(data));
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failures.map((f) => f.message)).toContain(
+      'Unknown top-level field "symmetries".',
+    );
+  });
+
+  it('v4 files keep the v2 boundary rule (no v1 chain normalization)', () => {
+    const data = makeChainFixture(4, 'empty', 'across');
+    const result = parsePuzzle(JSON.stringify(data));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const cell = Grid.cellAt(result.puzzle.grid, Row.of(0), Col.of(2));
+    expect(cell.marker.right).toBe('none');
+  });
+
   it('v3 incomplete round-trips symmetries (order preserved)', () => {
-    const p = buildPuzzle('incomplete', [null, null], '');
     const selection: SymmetryKind[] = ['mirror-vertical', 'rot-180'];
-    const result = parsePuzzle(serializeIncomplete(p, [], selection));
+    const data = makeValidV3Incomplete(selection);
+    const result = parsePuzzle(JSON.stringify(data));
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -764,14 +810,14 @@ describe('parsePuzzle', () => {
 });
 
 describe('serializeIncomplete', () => {
-  it('serializeIncomplete produces exactly the field set specified in architecture.md §10 (JSON shape)', () => {
+  it('serializeIncomplete produces exactly the field set specified in architecture.md §10 (JSON shape) — version 4, no symmetries key', () => {
     const p = buildPuzzle('incomplete', [null, null], '');
     const displaced = [{ id: UUID_A, clue: 'Displaced clue', direction: 'across' as Direction }] as DisplacedClue[];
-    const symmetries: SymmetryKind[] = ['rot-180', 'mirror-vertical'];
-    const json = serializeIncomplete(p, displaced, symmetries);
+    const json = serializeIncomplete(p, displaced);
     const artifact = JSON.parse(json) as Record<string, unknown>;
-    expect(Object.keys(artifact)).toContain('symmetries');
-    expect(artifact.symmetries).toEqual(['rot-180', 'mirror-vertical']);
+    expect(artifact.version).toBe(4);
+    expect(Object.keys(artifact)).not.toContain('symmetries');
+    expect('symmetries' in artifact).toBe(false);
     const result = parsePuzzle(json);
 
     expect(result.ok).toBe(true);
@@ -779,7 +825,7 @@ describe('serializeIncomplete', () => {
     expect(result.fileType).toBe('incomplete');
     expect(result.displacedClues).toHaveLength(1);
     expect(result.displacedClues[0]!.clue).toBe('Displaced clue');
-    expect(result.symmetries).toEqual(['rot-180', 'mirror-vertical']);
+    expect(result.symmetries).toEqual([]);
   });
 
   it('round-trip: serializeIncomplete then parsePuzzle returns the same Puzzle key, gridSize, and displacedClue texts', () => {
@@ -806,7 +852,7 @@ describe('serializeIncomplete', () => {
       { id: UUID_A, clue: 'First displaced', direction: 'across' as Direction },
       { id: UUID_B, clue: 'Second displaced', direction: 'down' as Direction },
     ] as DisplacedClue[];
-    const json = serializeIncomplete(p, displaced, []);
+    const json = serializeIncomplete(p, displaced);
     const result = parsePuzzle(json);
 
     expect(result.ok).toBe(true);
@@ -816,11 +862,11 @@ describe('serializeIncomplete', () => {
     expect(result.displacedClues.map((d) => d.clue)).toEqual(['First displaced', 'Second displaced']);
   });
 
-  it('serializeIncomplete writes version 3', () => {
+  it('serializeIncomplete writes version 4', () => {
     const p = buildPuzzle('incomplete', [null, null], '');
-    const json = serializeIncomplete(p, [], []);
+    const json = serializeIncomplete(p, []);
 
-    expect(JSON.parse(json).version).toBe(3);
+    expect(JSON.parse(json).version).toBe(4);
   });
 
   it('round trip: v2 no-separator boundary survives serialize → parse', () => {
@@ -828,7 +874,7 @@ describe('serializeIncomplete', () => {
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
 
-    const json = serializeIncomplete(parsed.puzzle, parsed.displacedClues, parsed.symmetries);
+    const json = serializeIncomplete(parsed.puzzle, parsed.displacedClues);
     const roundTrip = parsePuzzle(json);
     expect(roundTrip.ok).toBe(true);
     if (!roundTrip.ok) return;
@@ -839,13 +885,15 @@ describe('serializeIncomplete', () => {
 });
 
 describe('serializeComplete', () => {
-  it('serializeComplete produces exactly the field set specified in architecture.md §10 (JSON shape) — no displacedClues', () => {
+  it('serializeComplete produces exactly the field set specified in architecture.md §10 (JSON shape) — no displacedClues, no symmetries', () => {
     const p = buildPuzzle('complete', ['A', 'B'], 'Head clue');
     const json = serializeComplete(p);
     const parsed = JSON.parse(json);
 
     expect(parsed.type).toBe('complete');
+    expect(parsed.version).toBe(4);
     expect(parsed).not.toHaveProperty('displacedClues');
+    expect(parsed).not.toHaveProperty('symmetries');
     const result = parsePuzzle(json);
     expect(result.ok).toBe(true);
   });
@@ -917,10 +965,9 @@ describe('serialize shape functions', () => {
     const displaced = [
       { id: UUID_A, clue: 'Displaced clue', direction: 'across' as Direction },
     ] as DisplacedClue[];
-    const symmetries: SymmetryKind[] = ['rot-90'];
 
-    const shape = serializeIncompleteShape(p, displaced, symmetries);
-    expect(JSON.stringify(shape, null, 0)).toBe(serializeIncomplete(p, displaced, symmetries));
+    const shape = serializeIncompleteShape(p, displaced);
+    expect(JSON.stringify(shape, null, 0)).toBe(serializeIncomplete(p, displaced));
   });
 
   it('serializeCompleteShape returns an object whose JSON.stringify matches serializeComplete byte-for-byte', () => {
@@ -930,21 +977,20 @@ describe('serialize shape functions', () => {
     expect(JSON.stringify(shape, null, 0)).toBe(serializeComplete(p));
   });
 
-  it('serializeCompleteShape writes version 3 and omits symmetries', () => {
+  it('serializeCompleteShape writes version 4 and omits symmetries', () => {
     const p = buildPuzzle('complete', ['A', 'B'], 'Head clue');
 
     const shape = serializeCompleteShape(p) as Record<string, unknown>;
-    expect(shape.version).toBe(3);
+    expect(shape.version).toBe(4);
     expect('symmetries' in shape).toBe(false);
   });
 
   it('serializeIncompleteShape omits no fields that serializeIncomplete emits', () => {
     const p = buildPuzzle('incomplete', [null, null], '');
     const displaced = [{ id: UUID_A, clue: 'DC', direction: 'across' as Direction }] as DisplacedClue[];
-    const symmetries: SymmetryKind[] = ['mirror-diagonal'];
 
-    const shape = serializeIncompleteShape(p, displaced, symmetries);
-    const parsed = JSON.parse(serializeIncomplete(p, displaced, symmetries));
+    const shape = serializeIncompleteShape(p, displaced);
+    const parsed = JSON.parse(serializeIncomplete(p, displaced));
     expect(shape).toEqual(parsed);
   });
 });

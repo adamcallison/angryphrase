@@ -95,8 +95,10 @@ const TOP_LEVEL_KEYS = new Set<string>([
   'grid',
   'words',
 ]);
-// v3 rides the incomplete shape with `symmetries`; v1/v2 keep rejecting it as
-// an unknown top-level field (each path passes its own allowed-key set).
+// v3 rides the incomplete shape with `symmetries`; every other accepted
+// version (1, 2, and — since the 2026-12-27 retirement of the field — 4)
+// keeps rejecting it as an unknown top-level field (each path passes its own
+// allowed-key set). v4 is the v1/v2 schema again.
 const V3_TOP_LEVEL_KEYS = new Set<string>([...TOP_LEVEL_KEYS, 'symmetries']);
 const CELL_KEYS = new Set<string>([
   'black',
@@ -748,15 +750,16 @@ function parseCore(
   return { puzzle, displacedClues };
 }
 
-// The v1/v2 path, byte-identical to the pre-v3 parser: symmetries stays an
-// unknown top-level field here, and the ok branch reports the v1/v2
-// compatibility convention `symmetries: []`.
+// The v1/v2/v4 path: v4 (2026-12-27) is the v1/v2 schema again — the v3-only
+// `symmetries` field is editor configuration that never belonged in the wire
+// format, so it stays an unknown top-level field here, and the ok branch
+// reports the v1/v2 compatibility convention `symmetries: []`.
 function parseLegacyShape(parsed: Record<string, unknown>): ShapeResult {
   const failures: ParseFailure[] = [];
 
   validateTopLevelExtras(parsed, TOP_LEVEL_KEYS, failures);
 
-  if (parsed.version !== 1 && parsed.version !== 2) {
+  if (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 4) {
     failures.push({ message: 'Unknown or missing version.' });
   }
 
@@ -841,7 +844,6 @@ function buildSerializedOutput(
   p: Puzzle,
   type: PuzzleFileType,
   displacedClues: DisplacedClue[],
-  symmetries: readonly SymmetryKind[],
 ) {
   const size = Number(p.gridSize);
   const grid: unknown[][] = p.grid.map((row) =>
@@ -868,8 +870,11 @@ function buildSerializedOutput(
           },
   }));
 
+  // v4 output never carries a `symmetries` key — the selection is Builder
+  // session configuration and lives in the builder-snapshot wrapper, not the
+  // puzzle wire format (retired 2026-12-27).
   return {
-    version: 3,
+    version: 4,
     type,
     key: p.key,
     gridSize: size,
@@ -882,22 +887,19 @@ function buildSerializedOutput(
       clue: d.clue,
       direction: d.direction,
     })),
-    symmetries: [...symmetries],
   };
 }
 
 export const serializeIncompleteShape = (
   p: Puzzle,
   displacedClues: DisplacedClue[],
-  symmetries: readonly SymmetryKind[],
 ): object => {
-  return buildSerializedOutput(p, 'incomplete', displacedClues, symmetries);
+  return buildSerializedOutput(p, 'incomplete', displacedClues);
 };
 
 export const serializeCompleteShape = (p: Puzzle): object => {
-  const { displacedClues: omittedClues, symmetries: omittedSymmetries, ...rest } =
-    buildSerializedOutput(p, 'complete', [], []);
+  const { displacedClues: omittedClues, ...rest } =
+    buildSerializedOutput(p, 'complete', []);
   void omittedClues;
-  void omittedSymmetries;
   return rest;
 };

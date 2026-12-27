@@ -17,7 +17,14 @@ import type { PlayerState } from '../../player/state/state';
 import type { Rng } from '../../domain/rng/Rng';
 import type { EpochMs } from '../../domain/time/EpochMs';
 import { createPersistenceScheduler, type PersistenceScheduler } from './persistenceScheduler';
-import { parsePlayerProgress, serializeAppSettings } from './persistenceCodec';
+import { parsePlayerProgress } from './persistenceCodec';
+import {
+  createBuilderAutosavePolicy,
+  createPlayerPersistencePolicy,
+  createRouteChangePolicy,
+  createSettingsSyncPolicy,
+  type DispatchPolicy,
+} from './dispatchPolicies';
 
 export type AppDeps = { rng: Rng; now: () => EpochMs };
 export type AppPorts = { storage: StoragePort; download: DownloadPort; filePick: FilePickPort; urlLoad: UrlLoadPort };
@@ -66,14 +73,10 @@ export function createAppStore(
         const batch = activeQueue.splice(0);
         for (const next of batch) {
           const modalWasOpen = s.modal !== null;
-          const previousBuilder = state.builder;
-          const previousPlayer = state.player;
-          // Route snapshot taken per intent, like the builder/player snapshots
-          // above, so the notification below fires only on a value change.
-          const previousRoute = state.route;
-          // Settings snapshot, same per-intent idiom: the write and the
-          // callback below key on a NEW slice reference (§8).
-          const previousSettings = state.settings;
+          // One pre-intent snapshot: the post-dispatch slice-comparison
+          // policies below key on this object's builder/player/settings
+          // slices (by reference) and its route (by value).
+          const before = s;
           const result = reduceApp(s, next, d);
           const folded = applyEventsToApp(result.state, result.events, d);
           s = folded.state;
@@ -85,69 +88,13 @@ export function createAppStore(
             s = { ...s, modal: null, pendingConfirmIntent: null };
           }
           state = s;
-          // Autosave: schedule before processing leftover external events so that
-          // a clear-builder-storage / clear-player-storage event cancels the
+          // Post-dispatch slice-comparison policies, in the loop's original
+          // statement order. Load-bearing ordering: these run BEFORE the
+          // leftover-external-event loop below, so a
+          // clear-builder-storage / clear-player-storage event cancels a
           // pending save deterministically (architecture.md §8).
-          if (state.builder !== previousBuilder) {
-            scheduler.scheduleBuilderSave(state.builder);
-          }
-          if (state.player !== previousPlayer) {
-            const player = state.player;
-            // Player persistence policy at the dispatch seam — the same
-            // ownership class as the builder autosave above: a
-            // state-comparison policy, not a DomainEvent kind. Two invariants
-            // hold by construction at this one comparison site, so every
-            // current and future intent that flips the phase is covered
-            // without any reducer emitting a new event:
-            // (1) the session blob exists ⟺ the player slice is solving
-            //     (import-puzzle success enters; import-new-puzzle leaves,
-            //     clearing the session but NOT the keyed progress blob;
-            //     confirm-reset-player is solving→solving, so the session
-            //     stays and only the progress is cleared via its existing
-            //     event);
-            // (2) the progress blob of an exited puzzle reflects the latest
-            //     solving state at the exit dispatch — the pending save is
-            //     flushed synchronously before the session pointer clears, so
-            //     no later schedule or reload can lose it.
-            // A non-solving → non-solving change schedules nothing: a
-            // non-solving doSave is a guarded no-op, so scheduling it has
-            // exactly one observable effect — clobbering a still-pending
-            // solving snapshot.
-            if (player.phase === 'solving') {
-              scheduler.schedulePlayerSave(player);
-              if (previousPlayer.phase !== 'solving') {
-                scheduler.schedulePlayerSessionSave(player.puzzle);
-              }
-            } else if (previousPlayer.phase === 'solving') {
-              // Exit transition: land the last solving snapshot on disk
-              // before the session pointer goes — order matters.
-              scheduler.flushPlayerSave();
-              scheduler.clearPlayerSession();
-            }
-          }
-          if (state.settings !== previousSettings) {
-            // Settings changes are rare and the user expects the choice to
-            // survive a reflex reload, so the write is synchronous at this
-            // comparison site, NOT through the debounced scheduler — a
-            // debounce window is a correctness gap for no benefit (§8). A
-            // failed write is warn-only: a lost theme preference is a
-            // cosmetic loss, not the data-loss class the save-failure
-            // banners exist for — no flag, no intent.
-            const err = ports.storage.saveAppSettings(serializeAppSettings(state.settings));
-            if (err !== null) {
-              console.warn('appStore: app-settings persistence write failed', err);
-            }
-            // Fires regardless of write success: the in-session theme applies
-            // even when persistence fails. Read-only observation, the
-            // onRouteChange contract — it must not dispatch back.
-            options?.onSettingsChange?.(state.settings);
-          }
-          // Compare by route value, not state identity: a navigate that lands
-          // on the current route still spreads a fresh state object. The
-          // callback is a read-only observation; it must not dispatch back.
-          const onRouteChange = options?.onRouteChange;
-          if (onRouteChange !== undefined && state.route !== previousRoute) {
-            onRouteChange(state.route);
+          for (const policy of policies) {
+            policy(before, s);
           }
           for (const event of folded.leftoverEvents) {
             const followup = performExternalEvent(event);
@@ -230,6 +177,17 @@ export function createAppStore(
       );
     },
   );
+
+  // The dispatch loop's post-dispatch slice-comparison policies, registered
+  // in the loop's original statement order (builder → player → settings →
+  // route). The factories close over what they need; nothing runs at module
+  // scope and no policy holds state of its own.
+  const policies: DispatchPolicy[] = [
+    createBuilderAutosavePolicy(scheduler),
+    createPlayerPersistencePolicy(scheduler),
+    createSettingsSyncPolicy(ports.storage, options?.onSettingsChange),
+    createRouteChangePolicy(options?.onRouteChange),
+  ];
 
   const store: AppStore = {
     getRoute() {
