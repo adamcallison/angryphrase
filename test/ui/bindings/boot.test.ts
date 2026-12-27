@@ -348,12 +348,12 @@ describe('boot.ts', () => {
     expect(state.toasts).toHaveLength(0);
   });
 
-  it('boot restore wires symmetries from the snapshot', () => {
+  it('boot restore wires symmetries from the snapshot wrapper', () => {
     const storage = new InMemoryStoragePort();
     const selection: SymmetryKind[] = ['rot-180', 'mirror-vertical'];
     const { blob } = makeBuilderSnapshot('fill', 40);
     const parsed = JSON.parse(blob);
-    parsed.puzzle.symmetries = selection;
+    parsed.symmetries = selection;
     storage.saveBuilder(JSON.stringify(parsed));
 
     const state = createInitialAppState(makePorts(storage), makeDeps(makeRng(41)));

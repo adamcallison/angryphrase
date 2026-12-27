@@ -41,7 +41,7 @@ export function reducePlayer(
       return handleImportNewPuzzle();
 
     case 'import-puzzle':
-      return handleImportPuzzle(intent);
+      return handleImportPuzzle(state, intent);
 
     case 'report-import-read-failure':
       return handleReportImportReadFailure();

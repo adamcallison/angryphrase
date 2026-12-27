@@ -189,8 +189,8 @@ test('builder: symmetry enforcement persists and locks', async ({ page }) => {
   await expect(page.getByRole('button', { name: '180°', exact: true, pressed: true })).toBeDisabled();
 
   // No wait: the pagehide flush is the persistence wiring under test. The
-  // selection rides the builder snapshot (format v3 embedded field), so the
-  // pressed/locked pair survives the reload.
+  // selection rides the builder-snapshot wrapper (format v4 moved it out of
+  // the embedded puzzle), so the pressed/locked pair survives the reload.
   await page.reload();
   await expect(
     page.getByRole('heading', { level: 2, name: 'Build a puzzle', exact: true })
