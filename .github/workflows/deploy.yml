@@ -95,6 +95,13 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    # Pages allows one deployment in flight per environment, so deploy jobs
+    # across runs queue here rather than failing. cancel-in-progress must stay
+    # false: a cancelled deploy would drop its artifact's update from the site
+    # until some later deployment.
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
