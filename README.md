@@ -9,7 +9,7 @@ Two top-level experiences, connected only via puzzle JSON — exported to and im
 
 ## Use it
 
-Hosted on GitHub Pages: **<https://adamcallison.github.io/angryphrase/>** — latest `main`. A build of the `development` branch is served at **<https://adamcallison.github.io/angryphrase/dev/>**; its version stamp carries an amber `development` label, and — if installed — it appears as its own app ("angryphrase dev"), so the two builds are distinguishable by the stamp inside the app and by name at the launcher level.
+Hosted on GitHub Pages: **<https://adamcallison.github.io/angryphrase/>** — latest `main`. Preview channels deploy from `channel/<name>` branches and are served at `<site>/<name>/` — e.g. `channel/dev` at **<https://adamcallison.github.io/angryphrase/dev/>**; a channel's version stamp carries an amber channel label, and — if installed — a channel with a manifest overlay appears as its own app ("angryphrase dev"), so builds are distinguishable by the stamp inside the app and by name at the launcher level.
 
 Everything runs locally in your browser — puzzles you build and progress you make are stored in that browser's `localStorage`, so nothing leaves your machine. To move a puzzle between devices or share it with someone, use the Builder's export (or Player's import) and pass the JSON file along.
 
@@ -47,7 +47,7 @@ All scripts:
 
 The full local gate (`npm run ci`) needs a one-time `npx playwright install chromium` before its first run.
 
-CI (`.github/workflows/deploy.yml`): on push to `main` — install Playwright's chromium, run `npm run ci`, deploy the `dist/` artifact to GitHub Pages. Every deploy also builds the `development` branch into the artifact's `dev/` subfolder (served at `/dev/`); a missing or broken `development` branch is skipped without affecting the main deployment. Pushes to `development` trigger a fast redeploy (build only — the test gate runs only on `main` pushes). Concurrency groups are per-branch, so a `development` push can never cancel a `main` run.
+CI (`.github/workflows/deploy.yml`): on push to `main` — install Playwright's chromium, run `npm run ci`, deploy the `dist/` artifact to GitHub Pages. Every deploy also builds every `channel/<name>` branch (trigger: `main` or `channel/**`) into the artifact's `<name>/` subfolder, served at `/<name>/` (e.g. `channel/dev` → `/dev/`); a missing, broken, or invalidly named channel is skipped with a warning without affecting the main deployment. Pushes to any channel branch trigger a fast redeploy (build only — the test gate runs only on `main` pushes). Concurrency groups are per-branch, so a channel push can never cancel a `main` run.
 
 ## Architecture
 

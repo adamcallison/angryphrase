@@ -2,10 +2,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main, development]
-
-env:
-  DEV_BRANCH: development
+    branches: [main, 'channel/**']
 
 permissions:
   contents: read
@@ -38,41 +35,57 @@ jobs:
       - run: npm run ci
         if: github.ref == 'refs/heads/main'
 
-      - name: Build site (fast path, development push)
+      - name: Build site (fast path, channel-branch push)
         if: github.ref != 'refs/heads/main'
         run: npm run build
 
-      - name: Check if dev branch exists
-        id: dev_branch
+      - name: Build and publish channel sites
         run: |
-          if git ls-remote --exit-code --heads origin "$DEV_BRANCH" >/dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "Dev branch '$DEV_BRANCH' found on origin."
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "Dev branch '$DEV_BRANCH' not found on origin; skipping /dev/ build."
-          fi
+          set -o pipefail
+          root_dir="$PWD"
+          worktree_root="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/channel-build"
+          mkdir -p "$worktree_root"
 
-      - name: Check out dev branch
-        id: dev_checkout
-        if: steps.dev_branch.outputs.exists == 'true'
-        continue-on-error: true
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ env.DEV_BRANCH }}
-          path: dev-src
+          # Every channel/<segment> branch on origin is built into dist/<segment>/.
+          # A failure in one channel degrades to a warning so neither the root
+          # deploy nor sibling channels are affected; only the loop machinery
+          # itself (ls-remote/sort failing) fails this step.
+          git ls-remote --heads origin 'refs/heads/channel/*' | LC_ALL=C sort -k2 \
+            | while read -r sha ref; do
+                segment="${ref#refs/heads/channel/}"
 
-      - name: Build and publish dev version
-        if: steps.dev_branch.outputs.exists == 'true' && steps.dev_checkout.outcome == 'success'
-        continue-on-error: true
-        working-directory: dev-src
-        env:
-          APP_BUILD_CHANNEL: development
-        run: |
-          npm ci
-          npm run build
-          mkdir -p ../dist/dev
-          cp -r dist/. ../dist/dev/
+                # Load-bearing guard: a valid segment is also a safe directory
+                # name under dist/ (no dots, slashes, or uppercase), so a weird
+                # branch cannot escape dist/<segment>/ or collide with the root
+                # artifacts (sw.js, manifest.webmanifest, icons).
+                if [[ ! "$segment" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+                  echo "::warning::Skipping ${ref}: segment '${segment}' does not match ^[a-z0-9][a-z0-9-]*\$"
+                  continue
+                fi
+
+                worktree="${worktree_root}/${segment}"
+
+                # && chain, not set -e: errexit is suppressed in a subshell used
+                # as an if-condition, and the chain short-circuits on the first
+                # failure so a broken channel cannot publish a stale copy.
+                if (
+                  git fetch origin "$sha" \
+                    && git worktree add --detach "$worktree" "$sha" \
+                    && cd "$worktree" \
+                    && npm ci \
+                    && APP_BUILD_CHANNEL="$segment" npm run build \
+                    && mkdir -p "${root_dir}/dist/${segment}" \
+                    && cp -r dist/. "${root_dir}/dist/${segment}/"
+                ); then
+                  echo "Published /${segment}/ from ${ref}."
+                else
+                  echo "::warning::Channel '${segment}' failed to build; /${segment}/ was not updated by this deploy."
+                fi
+
+                git worktree remove --force "$worktree" >/dev/null 2>&1 || true
+                git worktree prune >/dev/null 2>&1 || true
+                rm -rf "$worktree"
+              done
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

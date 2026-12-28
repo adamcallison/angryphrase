@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { manifestForChannel } from '../../tools/chromeAppPlugin';
+import { manifestForChannel, overlayFileForChannel } from '../../tools/chromeAppPlugin';
 
 // A minimal base/overlay pair shaped like the real manifest sources
 // (src/chrome-app/manifest.webmanifest and manifest.dev.json): the real
@@ -32,13 +32,31 @@ const overlay = {
   ]
 };
 
-describe('manifestForChannel', () => {
-  it('manifestForChannel: empty channel returns the base content unchanged', () => {
-    expect(manifestForChannel(base, overlay, '')).toEqual(base);
+describe('overlayFileForChannel', () => {
+  it('overlayFileForChannel: a channel segment maps to its overlay filename', () => {
+    expect(overlayFileForChannel('dev')).toBe('manifest.dev.json');
   });
 
-  it('manifestForChannel: development channel applies the overlay — overlay fields win, base fields retained', () => {
-    const manifest = manifestForChannel(base, overlay, 'development');
+  it('overlayFileForChannel: an empty channel (main build) maps to no overlay', () => {
+    expect(overlayFileForChannel('')).toBeNull();
+  });
+
+  it('overlayFileForChannel: a non-segment channel (dots, slashes, uppercase) maps to no overlay', () => {
+    // Only a plain lowercase segment yields a filename, so no channel value
+    // can resolve outside src/chrome-app/.
+    expect(overlayFileForChannel('../evil')).toBeNull();
+    expect(overlayFileForChannel('a.b')).toBeNull();
+    expect(overlayFileForChannel('Dev')).toBeNull();
+  });
+});
+
+describe('manifestForChannel', () => {
+  it('manifestForChannel: null overlay returns the base content unchanged', () => {
+    expect(manifestForChannel(base, null)).toEqual(base);
+  });
+
+  it('manifestForChannel: an applied overlay wins per-field — overlay fields win, base fields retained', () => {
+    const manifest = manifestForChannel(base, overlay);
     expect(manifest.name).toBe('angryphrase dev');
     expect(manifest.short_name).toBe('angryphrase dev');
     expect(manifest.icons).toEqual(overlay.icons);
@@ -53,21 +71,14 @@ describe('manifestForChannel', () => {
   it('manifestForChannel: neither input is mutated', () => {
     const baseBefore = structuredClone(base);
     const overlayBefore = structuredClone(overlay);
-    manifestForChannel(base, overlay, 'development');
+    manifestForChannel(base, overlay);
     expect(base).toEqual(baseBefore);
     expect(overlay).toEqual(overlayBefore);
   });
 
   it('manifestForChannel: icons are replaced wholesale, not concatenated', () => {
-    const manifest = manifestForChannel(base, overlay, 'development');
+    const manifest = manifestForChannel(base, overlay);
     expect(manifest.icons).toHaveLength(2);
     expect(manifest.icons).toEqual(overlay.icons);
-  });
-
-  it('manifestForChannel: a channel other than development returns the base', () => {
-    // A future channel is a conscious change, not a silent dev tint.
-    const manifest = manifestForChannel(base, overlay, 'canary');
-    expect(manifest).toEqual(base);
-    expect(manifest.icons).toEqual(base.icons);
   });
 });

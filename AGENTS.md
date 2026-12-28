@@ -38,6 +38,6 @@ Mechanical rules (layer matrix, banned non-null assertions, brand types, Svelte-
 ## Gotchas
 
 - E2e locators are the accessible tree only (`getByRole`/`getByLabel`, zero `data-testid`); assertions are behaviour-only (text, names, enabled/disabled, download bytes) — never classes or layout.
-- The `development` branch deploys to `/dev/` **ungated** (build only; the test gate runs on `main`). Run `npm run ci` locally before pushing there — the pipeline will not catch failures.
+- Branches under `channel/*` deploy preview channels to `/<segment>/` (e.g. `channel/dev` → `/dev/`) **ungated** (build only; the test gate runs on `main`). Run `npm run ci` locally before pushing there — the pipeline will not catch failures. The branch name is the whole channel definition — no registry file, no workflow edit.
 - `index.html`'s two inline `<head>` scripts are deliberate (pre-paint theme + service-worker registration). The theme script's blob validation must stay in lockstep with `parseAppSettings` — `test/ui/bindings/prePaintTheme.test.ts` pins them equal by executing the shipped script bytes, so change both together.
 - Tests mirror `src/` under `test/`, one file per source module; build-time globals (`__APP_COMMIT_HASH__` etc.) are ambient-declared in `src/vite-env.d.ts`.
