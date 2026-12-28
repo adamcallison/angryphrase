@@ -6,45 +6,35 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const chromeAppDir = path.join(repoRoot, 'src', 'chrome-app');
 
 /**
- * The overlay filename a channel segment would use, or null when there is
- * none. A channel is a `channel/<name>` branch segment (`'dev'` for
- * `channel/dev`); the main/root build passes `''`. Only a plain lowercase
- * segment (`^[a-z0-9][a-z0-9-]*$`, the same conservative shape the deploy
- * workflow uses for channel branch segments) yields a filename — no `/`,
- * `..`, or dots — so no channel value can resolve outside `src/chrome-app/`.
- * A null return is the "no overlay file" answer, not an error: an overlay
- * applies when its file exists, and creating that file is the conscious
- * change a future channel makes.
- *
- * @param {string} channel - the build channel; `''` for the main build.
- * @returns {string | null} the candidate overlay filename, or null.
- */
-export function overlayFileForChannel(channel) {
-  return /^[a-z0-9][a-z0-9-]*$/.test(channel) ? `manifest.${channel}.json` : null;
-}
-
-/**
  * The channel-aware chrome-app manifest transform.
  *
- * The channel arrives here as an option, never via `process.env`
- * (vite.config.ts is the one env reader). An overlay applies by file
- * existence — `overlayFileForChannel` names the candidate and the plugin
- * reads it only when it exists — so a channel with no overlay file gets
- * the base manifest unchanged and a future channel is a conscious change
- * (creating the overlay file), not a silent dev tint. The merge is a
- * shallow spread onto the base — one owner per field, and arrays replace
- * wholesale, never concatenate.
+ * A channel's identity is derived from its segment (human decision
+ * 2026-12-28, superseding the same day's by-existence overlay and the
+ * 2026-12-26 "conscious change" rule): a channel is a `channel/<name>`
+ * branch segment (`'dev'` for `channel/dev`), and a plain lowercase
+ * segment (`^[a-z0-9][a-z0-9-]*$`, the same conservative shape the deploy
+ * workflow uses) gets `name`/`short_name` = `<base name> <segment>` with
+ * every other field the base's, untouched. Anything else — `''` (the
+ * main/root build) or a non-segment (unreachable from the deploy
+ * workflow's guard, but this plugin is also the dev-server and
+ * local-build seam) — returns the base unchanged. The base is never
+ * mutated. A channel ever needing a *custom* identity beyond this
+ * derivation would reintroduce an overlay — a recorded decision to take
+ * then, not machinery kept for its own sake.
  *
  * @param {Record<string, unknown>} base - the parsed base manifest content.
- * @param {Record<string, unknown> | null} overlay - the parsed overlay
- *   content, or null when the channel has no overlay file.
+ * @param {string} channel - the build channel; `''` for the main build.
  * @returns {Record<string, unknown>} the manifest content to emit.
  */
-export function manifestForChannel(base, overlay) {
-  if (overlay === null) {
+export function manifestForChannel(base, channel) {
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(channel)) {
     return base;
   }
-  return { ...base, ...overlay };
+  return {
+    ...base,
+    name: `${base.name} ${channel}`,
+    short_name: `${base.short_name} ${channel}`
+  };
 }
 
 function readManifestSource(file) {
@@ -65,16 +55,11 @@ function readManifestSource(file) {
  */
 export function chromeAppPlugin({ channel }) {
   const base = readManifestSource('manifest.webmanifest');
-  const overlayFile = overlayFileForChannel(channel);
-  const overlay =
-    overlayFile !== null && fs.existsSync(path.join(chromeAppDir, overlayFile))
-      ? readManifestSource(overlayFile)
-      : null;
 
   return {
     name: 'chrome-app-manifest',
     generateBundle() {
-      const manifest = manifestForChannel(base, overlay);
+      const manifest = manifestForChannel(base, channel);
       this.emitFile({
         type: 'asset',
         fileName: 'manifest.webmanifest',

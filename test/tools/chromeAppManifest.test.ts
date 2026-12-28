@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { manifestForChannel, overlayFileForChannel } from '../../tools/chromeAppPlugin';
+import { manifestForChannel } from '../../tools/chromeAppPlugin';
 
-// A minimal base/overlay pair shaped like the real manifest sources
-// (src/chrome-app/manifest.webmanifest and manifest.dev.json): the real
-// overlay is names-only — the dev identity is the name, the logo unshifted —
-// but this fixture's overlay also carries an icons override, to pin the
-// wholesale-replacement semantics of the shallow spread (an overlay array
-// replaces the base's, never concatenates) — architecture.md §1, channel
-// round.
+// A minimal base shaped like the real manifest source
+// (src/chrome-app/manifest.webmanifest), whose name is "angryphrase" — so
+// the derived channel identities are "<base name> <segment>"
+// (architecture.md §1, channel round).
 const base = {
   name: 'angryphrase',
   short_name: 'angryphrase',
@@ -23,62 +20,42 @@ const base = {
   ]
 };
 
-const overlay = {
-  name: 'angryphrase dev',
-  short_name: 'angryphrase dev',
-  icons: [
-    { src: './icon-192-dev.png', sizes: '192x192', type: 'image/png' },
-    { src: './icon-512-dev.png', sizes: '512x512', type: 'image/png' }
-  ]
-};
-
-describe('overlayFileForChannel', () => {
-  it('overlayFileForChannel: a channel segment maps to its overlay filename', () => {
-    expect(overlayFileForChannel('dev')).toBe('manifest.dev.json');
-  });
-
-  it('overlayFileForChannel: an empty channel (main build) maps to no overlay', () => {
-    expect(overlayFileForChannel('')).toBeNull();
-  });
-
-  it('overlayFileForChannel: a non-segment channel (dots, slashes, uppercase) maps to no overlay', () => {
-    // Only a plain lowercase segment yields a filename, so no channel value
-    // can resolve outside src/chrome-app/.
-    expect(overlayFileForChannel('../evil')).toBeNull();
-    expect(overlayFileForChannel('a.b')).toBeNull();
-    expect(overlayFileForChannel('Dev')).toBeNull();
-  });
-});
-
 describe('manifestForChannel', () => {
-  it('manifestForChannel: null overlay returns the base content unchanged', () => {
-    expect(manifestForChannel(base, null)).toEqual(base);
+  it('manifestForChannel: an empty channel (main build) returns the base content unchanged', () => {
+    expect(manifestForChannel(base, '')).toEqual(base);
   });
 
-  it('manifestForChannel: an applied overlay wins per-field — overlay fields win, base fields retained', () => {
-    const manifest = manifestForChannel(base, overlay);
+  it('manifestForChannel: a channel suffixes the name and short_name — dev yields "angryphrase dev"', () => {
+    const manifest = manifestForChannel(base, 'dev');
     expect(manifest.name).toBe('angryphrase dev');
     expect(manifest.short_name).toBe('angryphrase dev');
-    expect(manifest.icons).toEqual(overlay.icons);
-    expect(manifest.display).toBe('standalone');
+    expect(manifest.description).toBe('Build and solve cryptic-style crossword puzzles.');
     expect(manifest.start_url).toBe('./');
     expect(manifest.scope).toBe('./');
+    expect(manifest.display).toBe('standalone');
     expect(manifest.theme_color).toBe('#ffffff');
     expect(manifest.background_color).toBe('#ffffff');
-    expect(manifest.description).toBe('Build and solve cryptic-style crossword puzzles.');
+    expect(manifest.icons).toEqual(base.icons);
   });
 
-  it('manifestForChannel: neither input is mutated', () => {
+  it('manifestForChannel: a second channel derives its own identity — newpuzzles yields "angryphrase newpuzzles"', () => {
+    const manifest = manifestForChannel(base, 'newpuzzles');
+    expect(manifest.name).toBe('angryphrase newpuzzles');
+    expect(manifest.short_name).toBe('angryphrase newpuzzles');
+  });
+
+  it('manifestForChannel: a non-segment channel (dots, slashes, uppercase) returns the base unchanged', () => {
+    // The deploy workflow's guard never produces these, but the plugin is
+    // also the dev-server and local-build seam, so anything that is not a
+    // plain lowercase segment gets the base rather than a derived identity.
+    expect(manifestForChannel(base, '../evil')).toEqual(base);
+    expect(manifestForChannel(base, 'a.b')).toEqual(base);
+    expect(manifestForChannel(base, 'Dev')).toEqual(base);
+  });
+
+  it('manifestForChannel: the base is never mutated', () => {
     const baseBefore = structuredClone(base);
-    const overlayBefore = structuredClone(overlay);
-    manifestForChannel(base, overlay);
+    manifestForChannel(base, 'dev');
     expect(base).toEqual(baseBefore);
-    expect(overlay).toEqual(overlayBefore);
-  });
-
-  it('manifestForChannel: icons are replaced wholesale, not concatenated', () => {
-    const manifest = manifestForChannel(base, overlay);
-    expect(manifest.icons).toHaveLength(2);
-    expect(manifest.icons).toEqual(overlay.icons);
   });
 });

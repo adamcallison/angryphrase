@@ -9,7 +9,7 @@ Two top-level experiences, connected only via puzzle JSON — exported to and im
 
 ## Use it
 
-Hosted on GitHub Pages: **<https://adamcallison.github.io/angryphrase/>** — latest `main`. Preview channels deploy from `channel/<name>` branches and are served at `<site>/<name>/` — e.g. `channel/dev` at **<https://adamcallison.github.io/angryphrase/dev/>**; a channel's version stamp carries an amber channel label, and — if installed — a channel with a manifest overlay appears as its own app ("angryphrase dev"), so builds are distinguishable by the stamp inside the app and by name at the launcher level.
+Hosted on GitHub Pages: **<https://adamcallison.github.io/angryphrase/>** — latest `main`. Preview channels deploy from `channel/<name>` branches and are served at `<site>/<name>/` — e.g. `channel/dev` at **<https://adamcallison.github.io/angryphrase/dev/>**; a channel's version stamp carries an amber channel label, and an installed channel appears as its own app ("angryphrase dev", "angryphrase newpuzzles" — the name is derived from the channel segment), so builds are distinguishable by the stamp inside the app and by name at the launcher level.
 
 Everything runs locally in your browser — puzzles you build and progress you make are stored in that browser's `localStorage`, so nothing leaves your machine. To move a puzzle between devices or share it with someone, use the Builder's export (or Player's import) and pass the JSON file along.
 
