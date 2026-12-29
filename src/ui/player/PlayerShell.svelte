@@ -40,11 +40,13 @@
     {/snippet}
 
     {#snippet left()}
-      <!-- DOM order load-bearing: clue region must precede Grid so the reader queues clue first, then cell. -->
+      <!-- DOM order load-bearing: clue region must precede Grid so the reader queues clue first, then cell. The flush wrapper below groups the banners with the grid without gaps; it must not swallow the mirror above. -->
       <div class="sr-only" role="status">{vm.banner.announcement}</div>
-      <ActiveClueBanner vm={vm.banner} />
-      <GridTypingBlock grid={vm.grid} enabled={vm.anagram === null} actions={playerFacade.actions.grid} onCellClick={onCellClick} />
-      <ActiveClueBanner vm={vm.banner} />
+      <div class="flex flex-col">
+        <ActiveClueBanner vm={vm.banner} />
+        <GridTypingBlock grid={vm.grid} enabled={vm.anagram === null} actions={playerFacade.actions.grid} onCellClick={onCellClick} />
+        <ActiveClueBanner vm={vm.banner} />
+      </div>
       <PlayerToolbar vm={vm.toolbar} checkResult={vm.checkResult} actions={playerFacade.actions.toolbar} />
     {/snippet}
 
