@@ -14,7 +14,7 @@
 <OverlayDialog
   open={vm !== null}
   labelId="anagram-dialog-title"
-  widthClass="max-w-2xl"
+  widthClass="max-w-3xl"
   initialFocusId="anagram-input"
   onClose={actions.close}
 >
@@ -33,24 +33,34 @@
 
     <p class="mb-4 text-base text-strong">{vm.clueText}</p>
 
-    <!-- Tile row -->
-    <div class="mb-4 flex w-fit flex-wrap border-t border-l border-gray-600">
-      {#each vm.tiles as tile}
-        <div class="relative h-10 w-10 border-b border-r border-gray-600 bg-grid-paper">
-          <span
-            class="absolute inset-0 flex items-center justify-center text-xl font-bold {tile.fixed
-              ? 'text-muted'
-              : 'text-grid-ink'}"
+    <!-- Tile row: outer div is the full-dialog cqi source; the pitch cap is
+         per-tile; the -1px keeps a full-length word from exact-fitting its
+         wrap context. The bordered run keeps w-fit so its frame spans only
+         the cell run. -->
+    <div
+      class="mb-4 @container w-full"
+      style="--anagram-grid-size: {vm.gridSize}"
+    >
+      <div class="flex w-fit flex-wrap border-t border-l border-gray-600">
+        {#each vm.tiles as tile}
+          <div
+            class="relative aspect-square w-[min(calc((100cqi-1px)/var(--anagram-grid-size)),var(--grid-cell-pitch))] border-b border-r border-gray-600 bg-grid-paper"
           >
-            {tile.letter ?? ''}
-          </span>
-          {#if tile.separatorAfter === 'space'}
-            <div class="absolute right-0 top-0 z-grid-decor h-full w-0.5 translate-x-[calc(50%_+_1px)] bg-grid-space"></div>
-          {:else if tile.separatorAfter === 'hyphen'}
-            <div class="absolute right-0 top-0 z-grid-decor h-full w-5 translate-x-1/2 translate-y-[-3px] flex items-center justify-center text-5xl leading-none text-grid-ink">-</div>
-          {/if}
-        </div>
-      {/each}
+            <span
+              class="absolute inset-0 flex items-center justify-center text-[calc(var(--grid-letter-font-ratio)*1cqi/var(--anagram-grid-size))] font-bold {tile.fixed
+                ? 'text-muted'
+                : 'text-grid-ink'}"
+            >
+              {tile.letter ?? ''}
+            </span>
+            {#if tile.separatorAfter === 'space'}
+              <div class="absolute right-0 top-0 z-grid-decor h-full w-0.5 translate-x-[calc(50%_+_1px)] bg-grid-space"></div>
+            {:else if tile.separatorAfter === 'hyphen'}
+              <div class="absolute right-0 top-0 z-grid-decor h-full w-5 translate-x-1/2 translate-y-[-3px] flex items-center justify-center text-5xl leading-none text-grid-ink">-</div>
+            {/if}
+          </div>
+        {/each}
+      </div>
     </div>
 
     <!-- Input -->
