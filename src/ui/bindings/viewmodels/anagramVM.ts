@@ -18,6 +18,7 @@ type AnagramTileVM = {
 export type AnagramModalVM = {
   clueText: string;
   wordLength: number;
+  gridSize: number;
   tiles: AnagramTileVM[];
   input: string;
   expectedUniqueLetterCounts: { letter: string; count: number }[];
@@ -109,6 +110,7 @@ export function deriveAnagramModalVM(input: {
   return {
     clueText: renderDisplayClue(DisplayClue.forWord(index, head)),
     wordLength: totalLength,
+    gridSize: grid.length,
     tiles,
     input: anagramModal.input,
     expectedUniqueLetterCounts,

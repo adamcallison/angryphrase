@@ -324,6 +324,28 @@ describe('deriveAnagramModalVM', () => {
     expect(result.wordLength).toBe(word.length);
   });
 
+  it('deriveAnagramModalVM: gridSize = grid dimension (3x3 grid → 3)', () => {
+    let grid = grid3x3();
+    grid = setPlayerLetter(grid, 0, 0, 'A');
+    grid = setPlayerLetter(grid, 0, 2, 'C');
+    const word = word3Across();
+    const modal = makeAnagramModal('', null);
+    const result = deriveAnagramModalVM({ anagramModal: modal, grid, words: [word] });
+    assertOpen(result);
+    expect(result.gridSize).toBe(3);
+  });
+
+  it('deriveAnagramModalVM: gridSize tracks the grid, not a constant (4x4 grid → 4)', () => {
+    let grid = grid4x4();
+    grid = setPlayerLetter(grid, 0, 0, 'A');
+    grid = setPlayerLetter(grid, 0, 2, 'C');
+    const word = word4Across();
+    const modal = makeAnagramModal('', null, word.key);
+    const result = deriveAnagramModalVM({ anagramModal: modal, grid, words: [word] });
+    assertOpen(result);
+    expect(result.gridSize).toBe(4);
+  });
+
   it('deriveAnagramModalVM: tiles span whole chain, total length = sum of member lengths', () => {
     const head = word3AcrossHead();
     const tail = word4DownTail();
