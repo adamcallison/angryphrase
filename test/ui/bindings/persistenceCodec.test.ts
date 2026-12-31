@@ -227,21 +227,25 @@ describe('persistenceCodec.ts', () => {
       expect(result?.symmetries).toEqual(['rot-180', 'mirror-vertical']);
     });
 
-    it('parseBuilderSnapshot: an interim v4-era snapshot (wrapper field present, embedded v4 puzzle) still restores the wrapper selection', () => {
+    it('parseBuilderSnapshot: a wrapper-level symmetries field is ignored — the embedded puzzle\'s selection stands', () => {
       const selection: SymmetryKind[] = ['rot-180', 'mirror-vertical'];
-      const state = makeBuilderState(16, { mode: 'fill' });
-      const wrapper = JSON.parse(serializeBuilderSnapshot(state)) as {
-        puzzle: Record<string, unknown>;
-        symmetries?: unknown;
-      };
-      // Interim (v4-era) blob shape: the selection rides the wrapper field
-      // beside mode; the embedded puzzle is a v4 shape with no builder section.
-      wrapper.symmetries = selection;
-      wrapper.puzzle.version = 4;
-      delete wrapper.puzzle.builder;
-      const result = parseBuilderSnapshot(JSON.stringify(wrapper));
-      expect(result).not.toBeNull();
-      expect(result?.symmetries).toEqual(['rot-180', 'mirror-vertical']);
+      const state = { ...makeBuilderState(16), symmetries: selection };
+      const blob = serializeBuilderSnapshot(state);
+
+      // A stray well-formed wrapper field (the interim v4 build's shape) must
+      // not override the embedded v5 builder section.
+      const wellFormed = JSON.parse(blob) as { symmetries?: unknown };
+      wellFormed.symmetries = ['rot-90'];
+      const wellFormedResult = parseBuilderSnapshot(JSON.stringify(wellFormed));
+      expect(wellFormedResult).not.toBeNull();
+      expect(wellFormedResult?.symmetries).toEqual(['rot-180', 'mirror-vertical']);
+
+      // A garbage wrapper field is ignored like any other unknown wrapper key.
+      const garbage = JSON.parse(blob) as { symmetries?: unknown };
+      garbage.symmetries = { not: 'an array' };
+      const garbageResult = parseBuilderSnapshot(JSON.stringify(garbage));
+      expect(garbageResult).not.toBeNull();
+      expect(garbageResult?.symmetries).toEqual(['rot-180', 'mirror-vertical']);
     });
 
     it('parseBuilderSnapshot: a v3-era snapshot (selection only inside the embedded v3 puzzle) still restores it', () => {
@@ -291,20 +295,6 @@ describe('persistenceCodec.ts', () => {
       const result = parseBuilderSnapshot(JSON.stringify(wrapper));
       expect(result).not.toBeNull();
       expect(result?.symmetries).toEqual([]);
-    });
-
-    it('parseBuilderSnapshot: an invalid wrapper symmetries field rejects the blob whole (bad kind, duplicate, non-array)', () => {
-      const state = makeBuilderState(19, { mode: 'fill' });
-      const base = JSON.parse(serializeBuilderSnapshot(state)) as Record<string, unknown>;
-
-      const badKind = { ...base, symmetries: ['rot-45'] };
-      expect(parseBuilderSnapshot(JSON.stringify(badKind))).toBeNull();
-
-      const duplicate = { ...base, symmetries: ['rot-180', 'rot-180'] };
-      expect(parseBuilderSnapshot(JSON.stringify(duplicate))).toBeNull();
-
-      const notArray = { ...base, symmetries: 'rot-180' };
-      expect(parseBuilderSnapshot(JSON.stringify(notArray))).toBeNull();
     });
 
     it('serializeBuilderSnapshot output remains byte-equivalent to a parsePuzzle(serializeIncomplete(...)) round-trip', () => {

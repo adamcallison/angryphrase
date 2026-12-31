@@ -367,23 +367,6 @@ describe('boot.ts', () => {
     expect(corruptState.builder.symmetries).toEqual([]);
   });
 
-  it('boot restore wires symmetries from an interim v4-era snapshot\'s wrapper field', () => {
-    const storage = new InMemoryStoragePort();
-    const selection: SymmetryKind[] = ['rot-180', 'mirror-vertical'];
-    const { blob } = makeBuilderSnapshot('fill', 43);
-    const parsed = JSON.parse(blob);
-    // Interim (v4-era) blob shape: the wrapper carries the selection; the
-    // embedded puzzle is a v4 shape with no builder section.
-    parsed.symmetries = selection;
-    parsed.puzzle.version = 4;
-    delete parsed.puzzle.builder;
-    storage.saveBuilder(JSON.stringify(parsed));
-
-    const state = createInitialAppState(makePorts(storage), makeDeps(makeRng(44)));
-
-    expect(state.builder.symmetries).toEqual(selection);
-  });
-
   it('session restore draws no rng beyond the builder path (loaded-snapshot + session path: rng.count stays 0)', () => {
     const storage = new InMemoryStoragePort();
     const { blob } = makeBuilderSnapshot('fill', 38);
