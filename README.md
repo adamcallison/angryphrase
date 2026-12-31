@@ -47,7 +47,7 @@ All scripts:
 
 The full local gate (`npm run ci`) needs a one-time `npx playwright install chromium` before its first run.
 
-CI (`.github/workflows/deploy.yml`): on push to `main` — install Playwright's chromium, run `npm run ci`, deploy the `dist/` artifact to GitHub Pages. Every deploy also builds every `channel/<name>` branch (trigger: `main` or `channel/**`) into the artifact's `<name>/` subfolder, served at `/<name>/` (e.g. `channel/dev` → `/dev/`); a missing, broken, or invalidly named channel is skipped with a warning without affecting the main deployment. Pushes to any channel branch trigger a fast redeploy (build only — the test gate runs only on `main` pushes). Concurrency groups are per-branch, so a channel push can never cancel a `main` run.
+CI (`.github/workflows/deploy.yml`): pushes to `main` run the full gate (`npm run ci`) and publish the built site to the machine-owned `site` branch, which GitHub Pages serves directly (Pages source: deploy from branch `site`). Pushes to a `channel/<name>` branch build only that channel's own slice (`npm run build` only — the test gate runs just on `main` pushes, a deliberate trade of the gate for iteration speed) and publish it to `site`'s `<name>/` directory, served at `/<name>/`; the branch name is the whole channel definition, and deleting the branch retires the channel. All `site` writers serialize on one queue, and the build job's per-ref cancel groups keep a channel push from ever cancelling a `main` run. Workflow changes must be merged into channel branches too — each branch runs its own committed copy of the workflow file.
 
 ## Architecture
 
