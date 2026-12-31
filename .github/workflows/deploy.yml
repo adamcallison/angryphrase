@@ -1,25 +1,32 @@
-name: Deploy to GitHub Pages
+name: Publish to site branch
 
 on:
   push:
     branches: [main, 'channel/**']
+  delete:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   build:
+    if: github.event_name == 'push'
+    # Job-level, not workflow-level: GITHUB_REF for delete events is the
+    # default branch, so a workflow-level cancelling group would sweep
+    # prune runs into pages-refs/heads/main and a channel deletion could
+    # cancel an in-flight main deploy. build is push-only, so delete
+    # events never join this group here.
+    concurrency:
+      group: pages-${{ github.ref }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
+      segment: ${{ steps.mode.outputs.segment }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: main
 
       - uses: actions/setup-node@v4
         with:
@@ -35,77 +42,196 @@ jobs:
       - run: npm run ci
         if: github.ref == 'refs/heads/main'
 
-      - name: Build site (fast path, channel-branch push)
-        if: github.ref != 'refs/heads/main'
+      - name: Resolve publish mode
+        id: mode
+        run: |
+          if [[ "${GITHUB_REF}" == refs/heads/main ]]; then
+            echo "mode=root" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          segment="${GITHUB_REF#refs/heads/channel/}"
+
+          # Load-bearing guard: a valid segment is also a safe directory
+          # name under site/ (no dots, slashes, or uppercase), so a weird
+          # branch cannot escape site/<segment>/, reach the root artifacts
+          # (sw.js, manifest.webmanifest, icons), or traverse paths. An
+          # invalid segment ends the run green with no publish.
+          if [[ ! "${segment}" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+            echo "::warning::Skipping ${GITHUB_REF}: segment '${segment}' does not match ^[a-z0-9][a-z0-9-]*\$; nothing will be published."
+            echo "mode=none" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          echo "mode=segment" >> "${GITHUB_OUTPUT}"
+          echo "segment=${segment}" >> "${GITHUB_OUTPUT}"
+
+      - name: Build segment site
+        if: steps.mode.outputs.mode == 'segment'
+        env:
+          APP_BUILD_CHANNEL: ${{ steps.mode.outputs.segment }}
         run: npm run build
 
-      - name: Build and publish channel sites
-        run: |
-          set -o pipefail
-          root_dir="$PWD"
-          worktree_root="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/channel-build"
-          mkdir -p "$worktree_root"
-
-          # Every channel/<segment> branch on origin is built into dist/<segment>/.
-          # A failure in one channel degrades to a warning so neither the root
-          # deploy nor sibling channels are affected; only the loop machinery
-          # itself (ls-remote/sort failing) fails this step.
-          git ls-remote --heads origin 'refs/heads/channel/*' | LC_ALL=C sort -k2 \
-            | while read -r sha ref; do
-                segment="${ref#refs/heads/channel/}"
-
-                # Load-bearing guard: a valid segment is also a safe directory
-                # name under dist/ (no dots, slashes, or uppercase), so a weird
-                # branch cannot escape dist/<segment>/ or collide with the root
-                # artifacts (sw.js, manifest.webmanifest, icons).
-                if [[ ! "$segment" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
-                  echo "::warning::Skipping ${ref}: segment '${segment}' does not match ^[a-z0-9][a-z0-9-]*\$"
-                  continue
-                fi
-
-                worktree="${worktree_root}/${segment}"
-
-                # && chain, not set -e: errexit is suppressed in a subshell used
-                # as an if-condition, and the chain short-circuits on the first
-                # failure so a broken channel cannot publish a stale copy.
-                if (
-                  git fetch origin "$sha" \
-                    && git worktree add --detach "$worktree" "$sha" \
-                    && cd "$worktree" \
-                    && npm ci \
-                    && APP_BUILD_CHANNEL="$segment" npm run build \
-                    && mkdir -p "${root_dir}/dist/${segment}" \
-                    && cp -r dist/. "${root_dir}/dist/${segment}/"
-                ); then
-                  echo "Published /${segment}/ from ${ref}."
-                else
-                  echo "::warning::Channel '${segment}' failed to build; /${segment}/ was not updated by this deploy."
-                fi
-
-                git worktree remove --force "$worktree" >/dev/null 2>&1 || true
-                git worktree prune >/dev/null 2>&1 || true
-                rm -rf "$worktree"
-              done
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+      - name: Upload built site
+        if: steps.mode.outputs.mode != 'none'
+        uses: actions/upload-artifact@v4
         with:
+          name: dist
           path: dist
+          retention-days: 1
 
-  deploy:
+  publish:
     needs: build
-    runs-on: ubuntu-latest
-    # Pages allows one deployment in flight per environment, so deploy jobs
-    # across runs queue here rather than failing. cancel-in-progress must stay
-    # false: a cancelled deploy would drop its artifact's update from the site
-    # until some later deployment.
+    if: needs.build.result == 'success' && needs.build.outputs.mode != 'none'
+    # Every writer of site serializes here. cancel-in-progress must stay
+    # false: a cancelled writer would drop its slice from the site until
+    # some later publish. The whole job — checkout, assembly, push — sits
+    # behind this queue, so no writer can assemble against a stale site
+    # tip.
     concurrency:
-      group: pages-deploy
+      group: site-write
       cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    permissions:
+      contents: write
+      pages: write
+    runs-on: ubuntu-latest
     steps:
-      - name: Deploy to GitHub Pages
-        id: deploy
-        uses: actions/deploy-pages@v4
+      - name: Checkout site branch
+        uses: actions/checkout@v4
+        with:
+          ref: site
+          fetch-depth: 1
+
+      - name: Download built site
+        # Outside the worktree: the checkout above IS $GITHUB_WORKSPACE,
+        # so an in-worktree download would be staged by the later
+        # git add -A and shipped as a duplicate at /dist/.
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: ${{ runner.temp }}/dist
+
+      - name: Assemble site tree
+        env:
+          MODE: ${{ needs.build.outputs.mode }}
+          SEGMENT: ${{ needs.build.outputs.segment }}
+        run: |
+          if [[ "${MODE}" == root ]]; then
+            # Root files are replaced wholesale; dotfiles (.nojekyll) and
+            # segment directories are never touched.
+            find . -maxdepth 1 -type f -not -name '.*' -delete
+            cp -r "${RUNNER_TEMP}/dist/." .
+          else
+            rm -rf "${SEGMENT:?}/"
+            mkdir -p "${SEGMENT:?}"
+            cp -r "${RUNNER_TEMP}/dist/." "${SEGMENT:?}/"
+          fi
+
+      - name: Commit and push
+        env:
+          MODE: ${{ needs.build.outputs.mode }}
+          SEGMENT: ${{ needs.build.outputs.segment }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Site tree unchanged; nothing to commit."
+            exit 0
+          fi
+          git commit -m "publish ${SEGMENT:-root}"
+          git push
+
+      - name: Request Pages build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          # The only deployment trigger: token-pushed commits never
+          # auto-build, so an unrequested push deploys nothing.
+          code=$(curl -sS -o "${RUNNER_TEMP}/pages-build.json" -w '%{http_code}' \
+            -X POST \
+            -H 'Accept: application/vnd.github+json' \
+            -H 'X-GitHub-Api-Version: 2022-11-28' \
+            -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/pages/builds")
+          cat "${RUNNER_TEMP}/pages-build.json"
+          if [[ "${code}" != 201 ]]; then
+            echo "::error::Pages build request failed with HTTP ${code}."
+            exit 1
+          fi
+
+  prune:
+    if: >-
+      github.event_name == 'delete' &&
+      github.event.ref_type == 'branch' &&
+      startsWith(github.event.ref, 'channel/')
+    # Same writer queue as publish: a prune racing a publish must
+    # serialize, and a cancelled prune would leave the retired segment
+    # in place.
+    concurrency:
+      group: site-write
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pages: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve deleted segment
+        id: segment
+        env:
+          DELETED_REF: ${{ github.event.ref }}
+        run: |
+          segment="${DELETED_REF#channel/}"
+          if [[ "${segment}" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+            echo "valid=true" >> "${GITHUB_OUTPUT}"
+            echo "segment=${segment}" >> "${GITHUB_OUTPUT}"
+          else
+            echo "valid=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Checkout site branch
+        if: steps.segment.outputs.valid == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: site
+          fetch-depth: 1
+
+      - name: Remove segment
+        if: steps.segment.outputs.valid == 'true'
+        env:
+          SEGMENT: ${{ steps.segment.outputs.segment }}
+        run: rm -rf "${SEGMENT:?}/"
+
+      - name: Commit and push
+        if: steps.segment.outputs.valid == 'true'
+        env:
+          SEGMENT: ${{ steps.segment.outputs.segment }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing to prune."
+            exit 0
+          fi
+          git commit -m "retire ${SEGMENT}"
+          git push
+
+      - name: Request Pages build
+        if: steps.segment.outputs.valid == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          # As in publish: the explicit request is the only deployment
+          # trigger.
+          code=$(curl -sS -o "${RUNNER_TEMP}/pages-build.json" -w '%{http_code}' \
+            -X POST \
+            -H 'Accept: application/vnd.github+json' \
+            -H 'X-GitHub-Api-Version: 2022-11-28' \
+            -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/pages/builds")
+          cat "${RUNNER_TEMP}/pages-build.json"
+          if [[ "${code}" != 201 ]]; then
+            echo "::error::Pages build request failed with HTTP ${code}."
+            exit 1
+          fi
