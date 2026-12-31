@@ -2,6 +2,7 @@
   import type { AnagramModalVM } from '../bindings/viewmodels/anagramVM';
   import type { PlayerAnagramActions } from '../bindings/playerFacade';
   import OverlayDialog from '../shared/OverlayDialog.svelte';
+  import GridCellContent from '../shared/GridCellContent.svelte';
 
   let { vm, actions }: { vm: AnagramModalVM | null; actions: PlayerAnagramActions } = $props();
 
@@ -46,18 +47,12 @@
           <div
             class="relative aspect-square w-[min(calc((100cqi-1px)/var(--anagram-grid-size)),var(--grid-cell-pitch))] border-b border-r border-gray-600 bg-grid-paper"
           >
-            <span
-              class="absolute inset-0 flex items-center justify-center text-[calc(var(--grid-letter-font-ratio)*1cqi/var(--anagram-grid-size))] font-bold {tile.fixed
-                ? 'text-muted'
-                : 'text-grid-ink'}"
-            >
-              {tile.letter ?? ''}
-            </span>
-            {#if tile.separatorAfter === 'space'}
-              <div class="absolute right-0 top-0 z-grid-decor h-full w-0.5 translate-x-[calc(50%_+_1px)] bg-grid-space"></div>
-            {:else if tile.separatorAfter === 'hyphen'}
-              <div class="absolute right-0 top-0 z-grid-decor h-full w-5 translate-x-1/2 translate-y-[-3px] flex items-center justify-center text-5xl leading-none text-grid-ink">-</div>
-            {/if}
+            <GridCellContent
+              letter={tile.letter}
+              inkClass={tile.fixed ? 'text-muted' : 'text-grid-ink'}
+              sizeVar="--anagram-grid-size"
+              separatorRight={tile.separatorAfter}
+            />
           </div>
         {/each}
       </div>
