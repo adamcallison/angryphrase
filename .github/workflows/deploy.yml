@@ -4,22 +4,58 @@ on:
   push:
     branches: [main, 'channel/**']
 
+# The live site is a machine-owned branch, "site": the root files built from
+# main plus one top-level directory per channel segment. Each deploy owns
+# only the files its own run built:
+#   - Root files are written only by main runs, and a main run gets a deploy
+#     only after the full gate (npm run ci) passed, so main never lands
+#     ungated.
+#   - A <segment>/ directory is written only by the channel/<segment> run
+#     that built it.
+#   - Pruning deletes only segment directories whose channel branch no
+#     longer exists.
+# No deploy writes or removes another branch's files, so no run can rewind a
+# newer deploy's content.
+#
+# A push runs the workflow file carried by the pushed branch, so changes to
+# this file must be merged into the channel/* branches too, not only main;
+# a channel branch still carrying an old copy would keep deploying with the
+# old structure.
+
+# Default token floor for the workflow; each job declares exactly what it
+# needs below.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
+# Per branch: re-pushing a branch cancels only that branch's own in-flight
+# run (an empty-commit re-push is the designated way to re-trigger a
+# deploy). Runs for different branches never cancel each other.
 concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
 
+# A segment is the part of a channel branch name after "channel/". It names
+# a top-level directory of the live site, so it must be a safe directory
+# name: lowercase letters, digits, and hyphens, starting with a letter or
+# digit. Stated once here; every guard, prune, and overlay decision in both
+# jobs uses this one pattern.
+env:
+  SEGMENT_PATTERN: '^[a-z0-9][a-z0-9-]*$'
+
 jobs:
+  # Un-queued on purpose: builds for different branches run in parallel,
+  # and only the deploy job — the sole writer of the site branch — is
+  # serialized.
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      segment_valid: ${{ steps.segment.outputs.valid }}
     steps:
+      # No ref: build the exact SHA that triggered this run. A channel run
+      # builds its own branch; nothing builds main's tree on a channel run.
       - uses: actions/checkout@v4
-        with:
-          ref: main
 
       - uses: actions/setup-node@v4
         with:
@@ -32,80 +68,197 @@ jobs:
         if: github.ref == 'refs/heads/main'
         run: npx playwright install chromium --with-deps
 
-      - run: npm run ci
+      # The full gate, main only. It ends with a production build, so a
+      # green main run leaves a fresh dist/ for the deploy job.
+      - name: Gate (main only)
         if: github.ref == 'refs/heads/main'
+        run: npm run ci
 
-      - name: Build site (fast path, channel-branch push)
-        if: github.ref != 'refs/heads/main'
-        run: npm run build
-
-      - name: Build and publish channel sites
+      - name: Segment check
+        id: segment
         run: |
-          set -o pipefail
-          root_dir="$PWD"
-          worktree_root="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/channel-build"
-          mkdir -p "$worktree_root"
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == 'refs/heads/main' ]]; then
+            echo "valid=true" >> "$GITHUB_OUTPUT"
+          else
+            segment="${GITHUB_REF_NAME#channel/}"
+            if [[ "$segment" =~ $SEGMENT_PATTERN ]]; then
+              echo "segment=${segment}" >> "$GITHUB_OUTPUT"
+              echo "valid=true" >> "$GITHUB_OUTPUT"
+            else
+              # A bad segment name ends the run green with this warning;
+              # the deploy job reads the output and stays skipped.
+              echo "::warning::Branch '${GITHUB_REF_NAME}' will not deploy: segment '${segment}' must match ${SEGMENT_PATTERN} (lowercase letters, digits, and hyphens, starting with a letter or digit)."
+              echo "valid=false" >> "$GITHUB_OUTPUT"
+            fi
+          fi
 
-          # Every channel/<segment> branch on origin is built into dist/<segment>/.
-          # A failure in one channel degrades to a warning so neither the root
-          # deploy nor sibling channels are affected; only the loop machinery
-          # itself (ls-remote/sort failing) fails this step.
-          git ls-remote --heads origin 'refs/heads/channel/*' | LC_ALL=C sort -k2 \
-            | while read -r sha ref; do
-                segment="${ref#refs/heads/channel/}"
+      # Channel fast path: no gate, own branch only.
+      - name: Build channel site
+        if: github.ref != 'refs/heads/main' && steps.segment.outputs.valid == 'true'
+        env:
+          SEGMENT: ${{ steps.segment.outputs.segment }}
+        run: APP_BUILD_CHANNEL="${SEGMENT}" npm run build
 
-                # Load-bearing guard: a valid segment is also a safe directory
-                # name under dist/ (no dots, slashes, or uppercase), so a weird
-                # branch cannot escape dist/<segment>/ or collide with the root
-                # artifacts (sw.js, manifest.webmanifest, icons).
-                if [[ ! "$segment" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
-                  echo "::warning::Skipping ${ref}: segment '${segment}' does not match ^[a-z0-9][a-z0-9-]*\$"
-                  continue
-                fi
-
-                worktree="${worktree_root}/${segment}"
-
-                # && chain, not set -e: errexit is suppressed in a subshell used
-                # as an if-condition, and the chain short-circuits on the first
-                # failure so a broken channel cannot publish a stale copy.
-                if (
-                  git fetch origin "$sha" \
-                    && git worktree add --detach "$worktree" "$sha" \
-                    && cd "$worktree" \
-                    && npm ci \
-                    && APP_BUILD_CHANNEL="$segment" npm run build \
-                    && mkdir -p "${root_dir}/dist/${segment}" \
-                    && cp -r dist/. "${root_dir}/dist/${segment}/"
-                ); then
-                  echo "Published /${segment}/ from ${ref}."
-                else
-                  echo "::warning::Channel '${segment}' failed to build; /${segment}/ was not updated by this deploy."
-                fi
-
-                git worktree remove --force "$worktree" >/dev/null 2>&1 || true
-                git worktree prune >/dev/null 2>&1 || true
-                rm -rf "$worktree"
-              done
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+      - name: Upload build output
+        if: steps.segment.outputs.valid == 'true'
+        uses: actions/upload-artifact@v4
         with:
+          name: site-build
           path: dist
 
   deploy:
     needs: build
+    # Skipped — leaving the run green — when the build job reported an
+    # invalid segment name; a failed build never gets here either, because
+    # needs: build gates it.
+    if: needs.build.outputs.segment_valid == 'true'
     runs-on: ubuntu-latest
-    # Pages allows one deployment in flight per environment, so deploy jobs
-    # across runs queue here rather than failing. cancel-in-progress must stay
-    # false: a cancelled deploy would drop its artifact's update from the site
-    # until some later deployment.
+    # The deploy job is the only writer of the site branch, so it alone
+    # holds the push permission; the build job stays read-only.
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    # One writer at a time for the site branch: every push to it happens
+    # inside this queue. Git's rejection of a non-fast-forward push is the
+    # backstop if that invariant ever breaks, not the mechanism that
+    # enforces it.
+    #
+    # queue: max is load-bearing. GitHub's default keeps only the newest
+    # pending run per group and discards the rest, so a channel deploy
+    # queued behind another branch's deploy would be thrown away when a
+    # third run arrived — and with no full-site rebuild left anywhere, that
+    # channel's segment would never be updated by anything else. Keeping
+    # every pending run is safe because each queued deploy writes only its
+    # own files, so the order they run in does not matter.
+    #
+    # cancel-in-progress stays false (false is the only value allowed
+    # alongside a queue): a cancelled deploy would drop its segment's
+    # update from the site until that branch is pushed again.
     concurrency:
       group: pages-deploy
       cancel-in-progress: false
+      queue: max
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      # The site branch is both the deploy base and the deploy log; full
+      # history, since each deploy commits on its tip and pushes back.
+      - name: Check out the site tree
+        uses: actions/checkout@v4
+        with:
+          ref: site
+          fetch-depth: 0
+
+      # Landed outside the checkout, so the assembly below can never prune
+      # or overlay the incoming files themselves.
+      - name: Download build output
+        uses: actions/download-artifact@v4
+        with:
+          name: site-build
+          path: ${{ runner.temp }}/site-build
+
+      - name: Prune and overlay the site tree
+        run: |
+          set -euo pipefail
+          new_build="${RUNNER_TEMP}/site-build"
+
+          # Keep-set: every segment whose channel branch still exists,
+          # plus this run's own segment. Captured into a variable first so
+          # a failed ls-remote fails this step instead of silently pruning
+          # every segment — an empty listing must be a real empty listing.
+          remote_channels="$(git ls-remote --heads origin 'refs/heads/channel/*')"
+
+          declare -A keep=()
+          while read -r _sha ref; do
+            name="${ref#refs/heads/channel/}"
+            if [[ "$name" =~ $SEGMENT_PATTERN ]]; then
+              keep["$name"]=1
+            fi
+          done <<< "$remote_channels"
+
+          is_channel_run=false
+          own_segment=''
+          if [[ "${GITHUB_REF}" != 'refs/heads/main' ]]; then
+            own_segment="${GITHUB_REF_NAME#channel/}"
+            # Already validated by the build job; checked again so nothing
+            # unvalidated can reach the rm -rf below.
+            if [[ ! "$own_segment" =~ $SEGMENT_PATTERN ]]; then
+              echo "::error::Refusing to deploy '${GITHUB_REF}': segment '${own_segment}' does not match ${SEGMENT_PATTERN}." >&2
+              exit 1
+            fi
+            # A run keeps its own segment even if its branch was deleted
+            # while this run waited in the queue; the next deploy prunes it.
+            keep["$own_segment"]=1
+            is_channel_run=true
+          fi
+
+          # Prune: segment directories whose branch is gone. Only
+          # directories matching the segment rule are considered, and only
+          # those absent from the keep-set are removed; .git is never
+          # touched by anything in this step.
+          while IFS= read -r -d '' entry; do
+            name="${entry#./}"
+            if [[ "$name" =~ $SEGMENT_PATTERN && -z "${keep["$name"]:-}" ]]; then
+              rm -rf -- "./${name}"
+              echo "Pruned /${name}/: channel/${name} has no branch."
+            fi
+          done < <(find . -mindepth 1 -maxdepth 1 -type d ! -name .git -print0)
+
+          if [[ "$is_channel_run" == 'true' ]]; then
+            # A channel run owns exactly one directory; root files and
+            # sibling segments pass through untouched.
+            rm -rf -- "./${own_segment}"
+            mkdir -p -- "./${own_segment}"
+            cp -a -- "${new_build}/." "./${own_segment}/"
+          else
+            # A main run owns the root: remove every top-level entry except
+            # live segment directories, then copy the fresh build in. The
+            # replacement is wholesale, so files retired from the build
+            # disappear from the live site.
+            while IFS= read -r -d '' entry; do
+              name="${entry#./}"
+              if [[ -d "${entry}" && "$name" =~ $SEGMENT_PATTERN && -n "${keep["$name"]:-}" ]]; then
+                continue
+              fi
+              rm -rf -- "${entry}"
+            done < <(find . -mindepth 1 -maxdepth 1 ! -name .git -print0)
+            cp -a -- "${new_build}/." .
+          fi
+
+      - name: Commit and push the site tree
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          # --allow-empty: a re-push that rebuilds identical bytes must
+          # still record its deploy — the site branch's history is the
+          # deploy log, one commit per run.
+          git commit --allow-empty \
+            -m "Deploy to site from ${GITHUB_REF} at ${GITHUB_SHA}"
+          git push origin HEAD:refs/heads/site
+
+      # Pages gets the assembled tree without the git history.
+      - name: Stage the assembled tree
+        run: |
+          set -euo pipefail
+          staging="${RUNNER_TEMP}/site-tree"
+          rm -rf -- "$staging"
+          mkdir -p -- "$staging"
+          for entry in * .[!.]* ..?*; do
+            [[ -e "$entry" || -L "$entry" ]] || continue
+            [[ "$entry" == '.git' ]] && continue
+            cp -a -- "$entry" "$staging/"
+          done
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site-tree
+
       - name: Deploy to GitHub Pages
         id: deploy
         uses: actions/deploy-pages@v4
