@@ -127,10 +127,10 @@ test('player: bundled puzzle chooser', async ({ page }) => {
   await expectImportScreen(page);
 
   // Role-and-name pins both the select semantics and the label association
-  // (the suite's precedent: the URL journey getByLabel's the same "…"
-  // ellipsis). Options of a closed native select are never "visible", so
+  // (the suite's precedent: the URL journey getByLabel's its input's
+  // label). Options of a closed native select are never "visible", so
   // membership is asserted by count.
-  const select = page.getByRole('combobox', { name: '…or play a bundled puzzle', exact: true });
+  const select = page.getByRole('combobox', { name: 'Play a bundled puzzle', exact: true });
   await expect(select.getByRole('option', { name: 'Puzzle 6', exact: true })).toHaveCount(1);
   await select.selectOption({ label: 'Puzzle 6' });
 

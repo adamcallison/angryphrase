@@ -52,6 +52,26 @@
 
 <div class="mx-auto flex max-w-xl flex-col items-center gap-6 px-4 py-16">
   <h2 class="text-xl font-bold text-strong">Import a puzzle to start solving</h2>
+  {#if bundledChoices.length > 0}
+    <form onsubmit={onBundledSubmit} class="flex flex-col items-center gap-2">
+      <label for="bundled-puzzle" class="text-sm text-body">Play a bundled puzzle</label>
+      <div class="flex items-center gap-2">
+        <select
+          id="bundled-puzzle"
+          class="rounded border border-line px-2 py-1 text-sm focus-ring"
+          value={bundledDraft}
+          onchange={(e) => {
+            bundledDraft = e.currentTarget.value;
+          }}
+        >
+          {#each bundledChoices as choice (choice.id)}
+            <option value={choice.id}>{choice.title}</option>
+          {/each}
+        </select>
+        <button type="submit" class="btn btn-md btn-secondary">Play bundled puzzle</button>
+      </div>
+    </form>
+  {/if}
   <p class="text-sm text-body text-center">Select a <strong>complete</strong> puzzle JSON file exported from the Builder, or drag one in.</p>
   <FilePicker label="Pick a puzzle JSON file" pick={pick} onpick={onPick} ondropfile={(file) => actions.importDroppedFile(file)} />
   <form onsubmit={onUrlSubmit} class="flex flex-col items-center gap-2">
@@ -73,26 +93,6 @@
       </button>
     </div>
   </form>
-  {#if bundledChoices.length > 0}
-    <form onsubmit={onBundledSubmit} class="flex flex-col items-center gap-2">
-      <label for="bundled-puzzle" class="text-sm text-body">…or play a bundled puzzle</label>
-      <div class="flex items-center gap-2">
-        <select
-          id="bundled-puzzle"
-          class="rounded border border-line px-2 py-1 text-sm focus-ring"
-          value={bundledDraft}
-          onchange={(e) => {
-            bundledDraft = e.currentTarget.value;
-          }}
-        >
-          {#each bundledChoices as choice (choice.id)}
-            <option value={choice.id}>{choice.title}</option>
-          {/each}
-        </select>
-        <button type="submit" class="btn btn-md btn-secondary">Play bundled puzzle</button>
-      </div>
-    </form>
-  {/if}
   {#if importError !== null}
     <div role="alert" class="rounded border border-danger-border bg-danger-soft px-4 py-3 text-sm text-danger-soft-text">
       {importError}
